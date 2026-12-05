@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lift Head</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #info {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      max-width: calc(100% - 32px); box-sizing: border-box;
+      padding: 8px 14px; border-radius: 6px;
+      background: rgba(14, 8, 4, .75); color: #e8c89a; font-size: 14px; text-align: center;
+      pointer-events: none;
+    }
+    #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 210, 150, .7); pointer-events: none; }
+    #hint {
+      position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%);
+      max-width: calc(100% - 32px); padding: 6px 12px; border-radius: 4px;
+      background: rgba(14, 8, 4, .7); color: #ffd8a0; font: 15px/1.3 ui-monospace, monospace; text-align: center;
+      pointer-events: none;
+    }
+    #hint:empty { display: none; }
+    #loader {
+      position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 0 16px; background: radial-gradient(circle at 50% 40%, #2a1408 0%, #05060a 70%); color: #e8c89a;
+      transition: opacity .6s ease;
+    }
+    #loader.done { opacity: 0; pointer-events: none; }
+    #loader h1 { margin: 0; font: 700 clamp(44px, 10vw, 96px)/0.9 Georgia, serif; letter-spacing: .04em; color: #ffb060; text-align: center; }
+    #loader p { margin: 0; font: 14px/1.4 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #a8805a; text-align: center; }
+    @media (prefers-reduced-motion: reduce) { #loader { transition: none; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loader">
+    <p>A Scrap Ledger story</p>
+    <h1>LIFT HEAD</h1>
+    <p>Night one &middot; Ledger day 1,797</p>
+  </div>
+  <div id="info">On Quest: press <b>ENTER VR</b>. On a computer: drag to look, WASD to walk, click to use things.</div>
+  <div id="crosshair"></div>
+  <div id="hint"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
