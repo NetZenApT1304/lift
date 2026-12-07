@@ -8,7 +8,7 @@
 //   clickMeshes                              what the pointer / mouse ray can hit
 //   hint                                     words shown when you point at it
 import * as THREE from 'three';
-import { surfaceAt, ROOM } from './room.js';
+import { surfaceAt } from './house.js';
 import { sfx } from './audio.js';
 
 export const items = [];
@@ -80,13 +80,11 @@ export function makeCarry({ obj, grabPoint = obj, hint, snapsFor = () => snaps, 
       scene.attach(obj);
       const e = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ');
       obj.rotation.set(0, e.y, 0);
-      obj.position.x = THREE.MathUtils.clamp(obj.position.x, ROOM.x0 + 0.15, ROOM.x1 - 0.15);
-      obj.position.z = THREE.MathUtils.clamp(obj.position.z, ROOM.z0 + 0.15, ROOM.z1 - 0.15);
       it.falling = true; it.fallV = 0;
     },
     update(dt) {
       if (!it.falling) return;
-      const floor = surfaceAt(obj.position.x, obj.position.z) + it.restHeight;
+      const floor = surfaceAt(obj.position.x, obj.position.z, obj.position.y - it.restHeight) + it.restHeight;
       it.fallV += 9.8 * dt;
       obj.position.y -= it.fallV * dt;
       if (obj.position.y <= floor) { obj.position.y = floor; it.falling = false; if (it.fallV > 1.5) sfx.thud(); }
@@ -162,7 +160,7 @@ export function rayPick(origin, dir, far, { heldIt = null } = {}) {
   if (heldIt) for (const s of snaps) if (!s.occupant && s.accepts(heldIt)) for (const m of s.clickMeshes) if (isShown(m)) targets.push(m);
   const hit = raycaster.intersectObjects(targets, false)[0];
   if (!hit) return null;
-  return { it: hit.object.userData.it ?? null, snap: hit.object.userData.snap ?? null, point: hit.point, distance: hit.distance };
+  return { it: hit.object.userData.it ?? null, snap: hit.object.userData.snap ?? null, point: hit.point, distance: hit.distance, uv: hit.uv ?? null };
 }
 export function isShown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
 

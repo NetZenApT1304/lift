@@ -1,10 +1,11 @@
-// Lift Head: a VR puzzle prequel to Scrap Ledger. Night one.
+// Eight Nights in Calder: a VR horror prequel to Scrap Ledger. Night one.
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { buildRoom, canStand } from './room.js';
+import { buildHouse, standAt } from './house.js';
 import { buildCity } from './city.js';
 import { buildNight1 } from './night1.js';
+import { noise, tone } from './audio.js';
 import { makeReader } from './reader.js';
 import { items, initInteract, rayPick, nearestGrab, nearestPress } from './interact.js';
 import { audio, startAmbient, sfx } from './audio.js';
@@ -30,14 +31,15 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05060a);
 
 const player = new THREE.Group();
-player.position.set(0.3, 0, 0.75);
+const START = { x: 0.1, z: -0.55, yaw: 0, pitch: -0.25 };
+player.position.set(START.x, 0, START.z);
 scene.add(player);
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.03, 300);
 camera.position.set(0, 1.6, 0);
 player.add(camera);
 
 // Light: cold night from above, the city's fire through the window, and the lantern
-scene.add(new THREE.HemisphereLight(0x4a5070, 0x24140c, 1.05));
+scene.add(new THREE.HemisphereLight(0x4a5070, 0x24140c, 0.6));
 const fireLight = new THREE.DirectionalLight(0xff7a3a, 0.7);
 fireLight.position.set(-4, 3, -8);
 scene.add(fireLight);
@@ -45,12 +47,20 @@ const windowFill = new THREE.PointLight(0xff6a30, 1.2, 6, 1.5);
 windowFill.position.set(-0.6, 1.9, -1.6);
 scene.add(windowFill);
 // faint spill of firelight across the back of the room, so the corners aren't black
-const backFill = new THREE.PointLight(0xffa070, 0.9, 6, 1.2);
+const backFill = new THREE.PointLight(0xffa070, 0.5, 6, 1.2);
 backFill.position.set(0.6, 2.5, 0.9);
 scene.add(backFill);
 
 initInteract(scene);
-const { lamp } = buildRoom(scene);
+const { yardGlow, frosted } = buildHouse(scene);
+frosted.material.opacity = 0.6;
+// a little fire spill through the hall's frosted glass, and grey sky upstairs
+const upFill = new THREE.PointLight(0x8090b0, 0.5, 5, 1.5);
+upFill.position.set(4.6, 5.2, -1.4);
+scene.add(upFill);
+const hallFill = new THREE.PointLight(0xff7a40, 0.5, 5.5, 1.4);
+hallFill.position.set(0.1, 1.7, 4.0);
+scene.add(hallFill);
 const city = buildCity(scene);
 const reader = makeReader(camera, scene);
 
@@ -74,6 +84,7 @@ function speak(text) {
 const card = makeScreen(0.9, 0.5, 1152, 640, { transparent: true });
 card.mesh.visible = false;
 card.mesh.renderOrder = 9;
+card.mesh.material.depthTest = false;
 scene.add(card.mesh);
 let cardTimer = 0;
 function showCard(lines, seconds = 0) {
@@ -105,27 +116,64 @@ function showCard(lines, seconds = 0) {
 function introCard() {
   showCard([
     ['NIGHT ONE', 'title'],
-    ['Lift Head Relay House · Ledger day 1,797'],
-    ['The foreclosure lock has cut the station’s power. The Works are waiting for tonight’s orders. Get the line working.'],
+    ['Eight Nights in Calder · Ledger day 1,797 · 20:00'],
+    ['Find tonight’s code in the records engine and dial it at the relay upstairs before dawn. Keep the yard door barred. The Burned won’t go near a light.'],
     ['', 'small'],
-    [renderer.xr.isPresenting ? 'Squeeze to grab · trigger to press or read · left stick to walk' : 'Click to use · hold on the key or Space to tap · WASD to walk · drag to look', 'small'],
-  ], 9);
+    [renderer.xr.isPresenting ? 'Squeeze to grab · trigger to press or read · trigger while holding the lantern to light it · left stick to walk' : 'Click to use · click the engine to type (Esc to stop) · F lights the lantern · WASD to walk · drag to look', 'small'],
+  ], 10);
 }
 
 let finished = false;
+const fader = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+fader.renderOrder = 8;
+camera.add(fader);
+let fade = { t: 0, dir: 0, then: null };
+function fadeOut(then) { fade = { t: 0, dir: 1, then }; }
+function resetPlayer() {
+  for (const h of hands) letGo(h);
+  if (deskHand.held) { deskHand.held.holder = null; deskHand.held = null; }
+  typing = false;
+  player.rotation.y = 0;
+  player.position.set(START.x, 0, START.z);
+  yaw = START.yaw; pitch = START.pitch; camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  if (renderer.xr.isPresenting) camera.rotation.set(0, 0, 0);
+  reader.close();
+}
+function restartNight(lines) {
+  night.reset();
+  resetPlayer();
+  showCard(lines, 7);
+  fade = { t: 1, dir: -1, then: null };
+}
 const night = buildNight1({
-  scene, camera, reader, lamp, speak,
-  onComplete: (S) => {
-    finished = true;
-    const secs = Math.round((performance.now() - S.started) / 1000);
-    showCard([
-      ['NIGHT ONE COMPLETE', 'title'],
-      [`Relay ${'QS'} sent to the Works. The crew signed off.`],
-      [`Irregularities the Ledger recorded: ${S.irregularities}   ·   Time: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`],
-      ['Night two (day 1,798) is not built yet.', 'small'],
-      ['Reload the page to play again.', 'small'],
-    ]);
+  scene, camera, player, speak,
+  onDeath: () => {
+    // something grabs you from behind; the screen goes black
+    noise(5000, 0.25, 0.5, 1, 'highpass'); noise(300, 0.6, 0.6, 0.7); tone(60, 1.2, 0.3, 'sawtooth', 30);
+    fadeOut(() => restartNight([
+      ['YOU WERE TAKEN', 'title'],
+      ['The Burned got into the house. Your marks are someone else’s now.'],
+      ['Night one begins again. What you found stays found.', 'small'],
+    ]));
   },
+  onDawn: (S) => {
+    if (S.relayed) {
+      finished = true;
+      showCard([
+        ['NIGHT ONE SURVIVED', 'title'],
+        ['Dawn, Ledger day 1,798. The Works got their orders. Crew 7 signed off: all well below.'],
+        [`Records read: ${S.found.size} of 15   ·   Wrong codes: ${S.faults}   ·   Attempts: ${S.attempts}`],
+        ['Night two is not built yet. Reload the page to play again.', 'small'],
+      ]);
+    } else {
+      fadeOut(() => restartNight([
+        ['DAWN', 'title'],
+        ['The orders never went down the line. The Ledger has recorded the failure.'],
+        ['Night one begins again. What you found stays found.', 'small'],
+      ]));
+    }
+  },
+  onRelay: () => showCard([['ORDERS RELEASED', 'title'], ['Crew 7 answered: all well below. Hold the house until dawn.']], 6),
 });
 
 // ---------------------------------------------------------------------
@@ -190,6 +238,7 @@ function triggerDown(hand) {
   if (near) { hand.pressing = near; near.press(hand); pulse(hand, 0.3, 15); return; }
   const it = hand.hover;
   if (!it) return;
+  if (it.clickAt) { it.clickAt(hand.hoverUv); return; }
   if (it.press) { hand.pressing = it; it.press(hand); return; }
   if (it.read) { reader.show(it.read()); sfx.slide(); return; }
   if (it.click) it.click();
@@ -211,7 +260,8 @@ function updateHand(hand, dt) {
   hand.ray.getWorldPosition(_ro); hand.ray.getWorldQuaternion(_rq);
   _rd.set(0, 0, -1).applyQuaternion(_rq);
   const hit = reader.open ? null : rayPick(_ro, _rd, POINT_FAR);
-  hand.hover = hit?.it && (hit.it.press || hit.it.read || hit.it.click) ? hit.it : null;
+  hand.hover = hit?.it && (hit.it.press || hit.it.read || hit.it.click || hit.it.clickAt) ? hit.it : null;
+  hand.hoverUv = hit?.uv ?? null;
   hand.laser.visible = !!hand.hover;
   if (hand.hover) hand.laser.scale.z = hit.distance;
   // sticks: left walks, right snap-turns
@@ -237,10 +287,12 @@ function walk(x, y, dt) {
   if (_st.lengthSq() > 1) _st.normalize();
   _st.multiplyScalar(MOVE_SPEED * dt);
   camera.getWorldPosition(_cw);
-  const nx = _cw.x + _st.x, nz = _cw.z + _st.z;
-  if (canStand(nx, nz)) player.position.add(_st);
-  else if (canStand(nx, _cw.z)) player.position.x += _st.x;
-  else if (canStand(_cw.x, nz)) player.position.z += _st.z;
+  const nx = _cw.x + _st.x, nz = _cw.z + _st.z, y0 = player.position.y;
+  let fy;
+  if ((fy = standAt(nx, nz, y0)) !== null) { player.position.x += _st.x; player.position.z += _st.z; }
+  else if ((fy = standAt(nx, _cw.z, y0)) !== null) player.position.x += _st.x;
+  else if ((fy = standAt(_cw.x, nz, y0)) !== null) player.position.z += _st.z;
+  if (fy !== null) player.position.y = fy;
 }
 function snapTurn(a) {
   camera.getWorldPosition(_cw);
@@ -255,7 +307,8 @@ const deskHand = { grip: new THREE.Group(), isDesk: true, held: null };
 deskHand.grip.position.set(0.22, -0.2, -0.45);
 camera.add(deskHand.grip);
 const hintEl = document.getElementById('hint');
-let yaw = 0, pitch = -0.12, dragging = false, moved = 0, lx = 0, ly = 0, deskPressing = null;
+let typing = false;
+let yaw = START.yaw, pitch = START.pitch, dragging = false, moved = 0, lx = 0, ly = 0, deskPressing = null;
 camera.rotation.set(pitch, yaw, 0, 'YXZ');
 const keys = new Set();
 const mouse = new THREE.Vector2(), _ray = new THREE.Raycaster();
@@ -272,7 +325,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (reader.open) return;
   // the telegraph key works on press and release, so it can't wait for the click
   const hit = deskPick(e.clientX, e.clientY);
-  if (hit?.it?.press && hit.it.pressPoint && !deskHand.held) { deskPressing = hit.it; hit.it.press(null); }
+  if (hit?.it?.press && hit.it.pressPoint && !deskHand.held) { deskPressing = hit.it; hit.it.press(null); typing = !!hit.it.engineKey; }
 });
 window.addEventListener('pointermove', (e) => {
   if (!dragging) {
@@ -295,6 +348,10 @@ window.addEventListener('pointerup', (e) => {
   desktopClick(e.clientX, e.clientY);
 });
 function desktopClick(cx, cy) {
+  desktopUse(cx, cy);
+  updateHint(cx, cy);
+}
+function desktopUse(cx, cy) {
   dismissIntro();
   if (reader.open) { reader.next(); return; }
   const hit = deskPick(cx, cy);
@@ -306,7 +363,9 @@ function desktopClick(cx, cy) {
     return;
   }
   const it = hit?.it;
+  typing = !!it?.clickAt;
   if (!it) return;
+  if (it.clickAt) { it.clickAt(hit.uv); return; }
   if (it.read && (!it.canGrab || it.canGrab())) { reader.show(it.read()); sfx.slide(); return; }
   if (it.click) { it.click(); return; }
   if (it.press) { it.press(null); it.unpress?.(null); return; }
@@ -324,7 +383,7 @@ function deskDrop() {
     const p = new THREE.Vector3(); camera.getWorldPosition(p);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; f.normalize();
     it.obj.removeFromParent(); scene.add(it.obj);
-    it.obj.position.copy(p).addScaledVector(f, 0.5); it.obj.position.y = 1.0;
+    it.obj.position.copy(p).addScaledVector(f, 0.5); it.obj.position.y = player.position.y + 1.0;
     it.obj.rotation.set(0, yaw, 0);
     it.release({ isDesk: true, grip: scene });
   }
@@ -332,6 +391,7 @@ function deskDrop() {
 function updateHint(cx, cy) {
   if (!hintEl) return;
   if (reader.open) { hintEl.textContent = 'Click for the next page · Esc to close'; return; }
+  if (typing) { hintEl.textContent = 'Typing on the records engine · arrows pick · Enter opens · Esc to stop'; return; }
   const hit = deskPick(cx, cy);
   const held = deskHand.held;
   if (held) {
@@ -346,17 +406,24 @@ function updateHint(cx, cy) {
 window.addEventListener('keydown', (e) => {
   if (renderer.xr.isPresenting) return;
   const k = e.key.toLowerCase();
+  if (typing) {
+    if (e.key === 'Escape') { typing = false; if (hintEl) hintEl.textContent = ''; return; }
+    if (night.parts.engine.keyFromKeyboard(e)) e.preventDefault();
+    return;
+  }
   keys.add(k);
   if (e.key === 'Escape') reader.close();
   if (k === 'q') deskDrop();
-  if (k === ' ' && !e.repeat) { e.preventDefault(); audio(); night.parts.keyIt.press(null); }
+  if (k === 'f') { audio(); const p = new THREE.Vector3(); camera.getWorldPosition(p); if (night.parts.lanternIt.holder || night.lanternPos().distanceTo(p) < 2.2) night.toggleLantern(); }
 });
-window.addEventListener('keyup', (e) => {
-  const k = e.key.toLowerCase();
-  keys.delete(k);
-  if (k === ' ') night.parts.keyIt.unpress(null);
-});
+window.addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); });
 function desktopMove(dt) {
+  if (typing) {
+    // walk away from the engine and you stop typing
+    const p = new THREE.Vector3(); camera.getWorldPosition(p);
+    if (p.distanceTo(night.parts.engine.group.getWorldPosition(new THREE.Vector3())) > 2.4) typing = false;
+    return;
+  }
   let x = 0, y = 0;
   if (keys.has('w') || keys.has('arrowup')) y -= 1;
   if (keys.has('s') || keys.has('arrowdown')) y += 1;
@@ -392,7 +459,15 @@ renderer.setAnimationLoop(() => {
   night.update(dt, t);
   city.update(dt, t);
   windowFill.intensity = 1.1 + Math.sin(t * 2.1) * 0.15 + Math.sin(t * 5.3) * 0.08;
+  yardGlow.intensity = 0.5 + Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.1) * 0.06;
+  hallFill.intensity = 0.45 + Math.sin(t * 1.7) * 0.1 + Math.sin(t * 4.1) * 0.05;
   if (cardTimer > 0 && (cardTimer -= dt) <= 0 && !finished) card.mesh.visible = false;
+  if (fade.dir) {
+    fade.t = THREE.MathUtils.clamp(fade.t + fade.dir * dt / (fade.dir > 0 ? 0.35 : 1.2), 0, 1);
+    fader.material.opacity = fade.t;
+    if (fade.dir > 0 && fade.t >= 1) { const then = fade.then; fade = { t: 1, dir: 0, then: null }; setTimeout(() => then?.(), 900); }
+    else if (fade.dir < 0 && fade.t <= 0) fade.dir = 0;
+  }
   renderer.render(scene, camera);
 });
 
@@ -401,4 +476,9 @@ document.getElementById('loader')?.classList.add('done');
 setTimeout(introCard, 200);
 
 // Handles for automated tests and debugging
-window.__lift = { night, reader, deskHand, desktopClick, deskDrop, player, camera, scene, items, setView(x, z, y, p) { player.position.set(x, 0, z); yaw = y; pitch = p; camera.rotation.set(p, y, 0, 'YXZ'); } };
+window.__lift = {
+  night, reader, deskHand, desktopClick, deskDrop, player, camera, scene, items, hands,
+  get typing() { return typing; },
+  setView(x, z, y, p, h) { player.position.set(x, h ?? standAt(x, z, player.position.y) ?? 0, z); yaw = y; pitch = p; camera.rotation.set(p, y, 0, 'YXZ'); },
+  walk,
+};

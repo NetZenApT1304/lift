@@ -1,63 +1,68 @@
-# Lift Head
+# Eight Nights in Calder
 
-A VR puzzle game for Meta Quest, playable in the browser with WebXR. It's a prequel to **Scrap Ledger**.
+A VR horror game for Meta Quest, playable in the browser with WebXR. It's a prequel to **Scrap Ledger**.
 
-Calder is foreclosing on itself. You are **Wren Callow**, the operator of the Lift Head relay house at the top of the Works shaft. You're the only line between the city and the crew of the Tithe Reclamation Works below. The Ledger has sealed the station. Each night you have to get the line working again with your own hands. On the last night, the message you get through dooms the crew.
+Calder is foreclosing on itself. You are **Wren Callow**, the night operator of the Lift Head relay house at the top of the Works shaft. Every night the Ledger holds the crew's orders until you find an authorisation code somewhere in the station's records. You dial the code at the relay terminal upstairs.
 
-The full design is in the *Lift Head — Prequel Concept* doc. It covers eight nights, from Ledger day 1,797 to day 1,804.
+Outside are the Burned, survivors of the Long Burn whose marks were burned away. Without marks they can't show an account at any gate, so they take other people's. They come to the yard door after dark. They won't go near a light.
+
+The full design is in the *Eight Nights in Calder — Concept* doc. It covers eight nights, from Ledger day 1,797 to day 1,804.
 
 ## What's built: night one (Ledger day 1,797)
 
-The key room of the relay house, and a complete puzzle chain:
+A night runs from 20:00 to 06:00, about eight minutes of play.
 
-1. **The lantern** hangs by the yard door. You can carry it to light your way.
-2. **The desk drawer** holds the *Relay House Standing Orders*. It explains what to do when the mains fail.
-3. **The cell cabinet** has a three-wheel combination lock. The manual says it's set to *our line, our relay, and the Ledger we serve*:
-   - The brass plate by the door gives the line and the relay.
-   - The badge under the Ledger terminal gives the Ledger.
-4. **The emergency cell** goes in the cradle under the junction panel.
-5. **The junction panel** has two cell leads and four circuits: KEY, PRINTER, LAMP and LEDGER. The cell can carry only two of them.
-   - Patching the Ledger's circuit wakes the terminal, and the Ledger records an irregularity.
-6. **The printer** prints the night's orders on its tape. The tape ends with the relay group, **QS**.
-7. **The telegraph key**: tap Q (– – · –) and S (· · ·) from the code card. The sounder dial shows what the line heard.
-8. **The reply**: the Works answer on the printer, the crew sign off, and the night ends with a summary card.
-
-The game never shows the whole city. You see Calder through the window: the Stacks still burning, smoke, and embers blowing past the glass.
+- **Find the code.** The Ledger terminal on the desk gives tonight's rule: *the account number of the foreman of Works crew 7*.
+  - Search the **records engine** for shift logs, indenture files, statements and notices.
+  - Some records are traps: an old acting foreman, and another Hask with a similar number.
+- **Dial it upstairs.** Take the stairs to the headframe room and dial the five figures on the relay terminal.
+  - Three wrong codes lock the line for a minute.
+  - When the code is right, the crew answer down the telegraph and the Ledger thanks you. The clock then runs faster until dawn.
+- **Keep the house.**
+  - **They come to the window first.** The Burned scratch, knock and whisper at the yard door. You can see them behind the hall's frosted glass, and the Ledger terminal shows the yard door's status.
+  - **Light sends them away.** Light the **lantern** and hang it on the hook by the hall window and they leave. The lantern has about five minutes of oil, so put it out between visits.
+  - **The bar holds for a while.** If there's no light, they prise at the **drop bar** across the door. Lift it out and drop it back in its brackets to reset their progress. Leave the bar off and the door opens in seconds.
+  - **Inside, it hunts you.** If one gets in, it walks the house towards you, upstairs too. Hold the lit lantern up to it and it flees. If it reaches you, it takes your skin.
+  - **Every key is loud.** Each keystroke on the records engine brings the next visit sooner.
+- **Dying restarts the night**, and so does reaching dawn without sending the code. The records you've read stay marked as read.
 
 ## Controls
 
 **Quest (WebXR)**
 
-- **Grip (squeeze):** grab the thing your hand is touching. A small dot on your hand lights up when something is in reach.
-- **Trigger:** press what you're touching, such as the telegraph key or a lock wheel. You can also point at something and pull the trigger to read it, press it or use it.
-- **Trigger while holding the manual:** turn the page.
+- **Grip (squeeze):** grab what your hand is touching, such as the lantern, the bar or the door. A small dot on your hand lights when something is in reach.
+- **Trigger:** press what you touch, such as engine keys or dial holes. Point at something and pull the trigger to read it, use it, or pick a line on the engine screen.
+- **Trigger while holding the lantern:** light it or put it out.
 - **Left stick:** walk. **Right stick:** snap turn.
 
 **Desktop (for testing)**
 
 - **Drag:** look around. **WASD or arrow keys:** walk.
-- **Click:** use, open or read something.
-- **Click something you can carry:** pick it up. Then click where it goes, or press **Q** to put it down.
-- **Hold the mouse on the telegraph key, or hold Space:** tap the key. A short press is a dot and a long press is a dash.
+- **Click:** use or read something, or pick up something you can carry. When you're carrying something, click where it goes or press **Q** to put it down.
+- **Click the records engine:** type with your real keyboard. The arrows pick a record, Enter opens it, Backspace rubs out or goes back, and Esc stops typing.
+- **F:** light or put out the lantern, when you're holding it or near it.
 
 ## Running it
 
 There's no build step. It's plain ES modules, and three.js loads from a CDN.
 
 - **Locally:** serve the folder with any static server, for example `npx serve .` or `python3 -m http.server`, then open `index.html`.
-- **On a Quest:** WebXR needs HTTPS. Host the folder on GitHub Pages or any HTTPS host, open the page in the Quest Browser, and press **ENTER VR**.
+- **On a Quest:** WebXR needs HTTPS. Host the folder on GitHub Pages or any HTTPS host, open the page in the Quest Browser, and press **ENTER VR**. Headphones help: the Burned are heard before they're seen.
 
 ## Code
 
 | File | What it does |
 | --- | --- |
-| `src/main.js` | Renderer, VR hands and desktop controls, movement, the title and summary cards, main loop |
-| `src/room.js` | The key room: walls, window, sealed doors, plate, poster, lamp; walkable area and surfaces |
+| `src/main.js` | Renderer, VR hands and desktop controls, walking (including stairs), typing focus, cards, death fade, main loop |
+| `src/house.js` | The relay house: key room, hall and stairs, headframe room over the shaft; where you can stand and where things rest |
+| `src/night1.js` | Night one: desk, Ledger terminal, operator's note, lantern and oil, yard door and drop bar, clock, dawn and restart |
+| `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
+| `src/records.js` | The station's records and the search rule; night one's code |
+| `src/relay.js` | The relay terminal: rotary dial, five-figure window, faults and lockout |
+| `src/burned.js` | The Burned: the figure, visits at the door, prising the bar, hunting through the house, fleeing light |
 | `src/city.js` | Calder through the window: layered skyline, fire glow, smoke, embers |
 | `src/interact.js` | Interactions: carry, snap points, drawers, hinged doors, pressables, ray picking |
-| `src/night1.js` | Night one's props and puzzle logic: drawer, manual, lock, cell, panel, leads, printer, key, Ledger terminal |
 | `src/reader.js` | Readable paper: page drawing and the reading view |
-| `src/content.js` | The words: standing orders, tape, Morse table, the night's solution |
 | `src/audio.js` | All sound, synthesised with WebAudio (no audio files) |
 | `src/util.js` | Small helpers: materials, canvas textures, screens, labels |
 
@@ -65,5 +70,12 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 
 ## Status
 
-- Night one has been tested end to end in headless Chromium, using desktop clicks and simulated VR hands. It has not been tested on a headset yet.
+- Night one has been tested end to end in headless Chromium with desktop controls. The test covered:
+  - searching and reading records
+  - climbing the stairs
+  - a wrong code, then the right code
+  - a visit driven off by the lantern
+  - a forced door, being caught, and the restart
+  - dawn
+- It has not been tested on a headset yet.
 - Nights two to eight are not built.
