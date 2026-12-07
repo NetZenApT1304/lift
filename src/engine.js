@@ -75,8 +75,9 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
   const screenIt = register({ obj: scr.mesh, hint: 'Records engine (click to type)', clickMeshes: [scr.mesh], screen: true });
 
   // ---- state ----
-  const S = { mode: 'search', query: '', results: [], sel: 0, rec: null, scroll: 0, searches: [] };
+  const S = { power: true, mode: 'search', query: '', results: [], sel: 0, rec: null, scroll: 0, searches: [] };
   function press(id) {
+    if (!S.power) { tone(90, 0.05, 0.04, 'square'); return; }
     // loud: a clack, and the Burned hear it
     noise(2600 + Math.random() * 800, 0.04, 0.35, 3); tone(140, 0.05, 0.08, 'square');
     onKey?.(id);
@@ -108,6 +109,7 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
   let blink = 0;
   function draw() {
     const c = scr.ctx;
+    if (!S.power) { c.fillStyle = '#040302'; c.fillRect(0, 0, SW, SH); scr.refresh(); return; }
     c.fillStyle = '#120a04'; c.fillRect(0, 0, SW, SH);
     c.fillStyle = '#ffb040'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
     c.font = 'bold 26px "Courier New", monospace';
@@ -147,7 +149,7 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
 
   // pointing at a result line opens it
   function clickAt(uv) {
-    if (!uv) return;
+    if (!uv || !S.power) return;
     if (S.mode !== 'search' || !S.results.length) return;
     const py = (1 - uv.y) * SH, i = Math.floor((py - 192) / 42);
     if (i >= 0 && i < Math.min(11, S.results.length)) {
@@ -171,7 +173,8 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
       else return false;
       return true;
     },
-    reset() { S.mode = 'search'; S.query = ''; S.results = []; S.sel = 0; S.rec = null; draw(); },
-    update(dt) { const was = blink < 0.5; blink = (blink + dt) % 1; if (was !== (blink < 0.5) && S.mode === 'search') draw(); glow.intensity = 0.85 + Math.random() * 0.06; },
+    setPower(on) { S.power = on; glow.visible = on; draw(); },
+    reset() { S.power = true; glow.visible = true; S.mode = 'search'; S.query = ''; S.results = []; S.sel = 0; S.rec = null; draw(); },
+    update(dt) { const was = blink < 0.5; blink = (blink + dt) % 1; if (was !== (blink < 0.5) && S.mode === 'search') draw(); if (S.power) glow.intensity = 0.85 + Math.random() * 0.06; },
   };
 }

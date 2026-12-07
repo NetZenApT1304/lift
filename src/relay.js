@@ -64,9 +64,10 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault }
   const clrPP = new THREE.Object3D(); clrPP.position.z = 0.01; clr.add(clrPP);
   register({ obj: clr, hint: 'Clear', clickMeshes: [clrM], pressPoint: clrPP, pressReach: 0.03, press() { clrM.position.z = -0.006; clear(); }, unpress() { clrM.position.z = 0; } });
 
-  const R = { entered: '', faults: 0, lockout: 0, sent: false, spin: 0, busy: 0, message: '' };
-  function clear() { if (R.sent) return; R.entered = ''; R.message = ''; sfx.click(); draw(); }
+  const R = { power: true, entered: '', faults: 0, lockout: 0, sent: false, spin: 0, busy: 0, message: '' };
+  function clear() { if (R.sent || !R.power) return; R.entered = ''; R.message = ''; sfx.click(); draw(); }
   function dial(d) {
+    if (!R.power) { noise(900, 0.15, 0.15, 2); return; }
     if (R.sent) { sfx.buzz(); return; }
     if (R.lockout > 0 || R.busy > 0) { sfx.buzz(); return; }
     // the wheel winds round and clicks back, one pulse per digit
@@ -99,6 +100,7 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault }
 
   function draw() {
     const c = scr.ctx, w = 736, h = 400;
+    if (!R.power) { c.fillStyle = '#040302'; c.fillRect(0, 0, w, h); scr.refresh(); return; }
     c.fillStyle = '#120a04'; c.fillRect(0, 0, w, h);
     c.textAlign = 'left'; c.fillStyle = '#ffb040'; c.font = 'bold 26px "Courier New", monospace';
     c.fillText('RELAY R9 → TITHE RECLAMATION WORKS', 28, 44);
@@ -123,7 +125,8 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault }
 
   return {
     group: g, state: R, holes, dial, clear,
-    reset() { R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.message = ''; R.busy = 0; draw(); },
+    setPower(on) { R.power = on; glow.visible = on; draw(); },
+    reset() { R.power = true; glow.visible = true; R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.message = ''; R.busy = 0; draw(); },
     update(dt) {
       if (R.busy > 0) R.busy -= dt;
       if (R.spin > 0) { R.spin = Math.max(0, R.spin - dt); wheel.rotation.z = -Math.sin(Math.min(1, R.spin) * Math.PI) * 0.8; }

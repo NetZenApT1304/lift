@@ -24,6 +24,10 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
   - **The bar holds for a while.** If there's no light, they prise at the **drop bar** across the door. Lift it out and drop it back in its brackets to reset their progress. Leave the bar off and the door opens in seconds.
   - **Inside, it hunts you.** If one gets in, it walks the house towards you, upstairs too. Hold the lit lantern up to it and it flees. If it reaches you, it takes your skin.
   - **Every key is loud.** Each keystroke on the records engine brings the next visit sooner.
+  - **The power trips.** Work the records engine hard enough and the house circuit trips, up to twice a night. The engine, the Ledger terminal and the relay go dark, and the house lights drop to almost nothing. The visit timer also jumps forward.
+    - The breaker box is in the **utility closet** at the west end of the hall, beside the yard door.
+    - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
+    - You can't see the breaker without the lit lantern.
 - **Dying restarts the night**, and so does reaching dawn without sending the code. The records you've read stay marked as read.
 
 ## Controls
@@ -54,8 +58,8 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 | File | What it does |
 | --- | --- |
 | `src/main.js` | Renderer, VR hands and desktop controls, walking (including stairs), typing focus, cards, death fade, main loop |
-| `src/house.js` | The relay house: key room, hall and stairs, headframe room over the shaft; where you can stand and where things rest |
-| `src/night1.js` | Night one: desk, Ledger terminal, operator's note, lantern and oil, yard door and drop bar, clock, dawn and restart |
+| `src/house.js` | The relay house: key room, hall and stairs, utility closet, headframe room over the shaft; where you can stand and where things rest |
+| `src/night1.js` | Night one: desk, Ledger terminal, operator's note, lantern and oil, yard door and drop bar, closet and breaker box, power cuts, clock, dawn and restart |
 | `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
 | `src/records.js` | The station's records and the search rule; night one's code |
 | `src/relay.js` | The relay terminal: rotary dial, five-figure window, faults and lockout |
@@ -76,6 +80,7 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
   - a wrong code, then the right code
   - a visit driven off by the lantern
   - a forced door, being caught, and the restart
+  - a power cut, and resetting the breaker by lantern light
   - dawn
 - It has not been tested on a headset yet.
 - Nights two to eight are not built.

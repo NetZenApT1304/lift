@@ -21,8 +21,10 @@ const NODES = [
   [6.0, 3.0],    // 7 landing
   [6.0, 1.8],    // 8 headframe room doorway
   [5.0, 0.8],    // 9 headframe room
+  [-2.2, 3.15],  // 10 outside the utility closet
+  [-3.1, 3.15],  // 11 in the utility closet
 ];
-const EDGES = [[0, 1], [1, 2], [1, 3], [2, 3], [2, 5], [3, 4], [5, 6], [6, 7], [7, 8], [8, 9]];
+const EDGES = [[0, 1], [1, 2], [1, 3], [2, 3], [2, 5], [3, 4], [5, 6], [6, 7], [7, 8], [8, 9], [1, 10], [2, 10], [10, 11]];
 const NEXT = NODES.map(() => []);
 for (const [a, b] of EDGES) { NEXT[a].push(b); NEXT[b].push(a); }
 function path(from, to) {
@@ -35,6 +37,7 @@ function path(from, to) {
 export function regionNode(x, y, z) {
   if (y > 2.4) return z < 2 ? 9 : (x > 5.45 ? 7 : 6);
   if (x > 1.5 && z > 3.6 && y > 0.25) return x > 3.5 ? 6 : 5;
+  if (x < -2.45 && z > 2) return 11;
   if (z < 2) return 4;
   if (z > 4.6) return 0;
   return 2;
@@ -214,6 +217,7 @@ export function makeBurned({ scene, ctx }) {
           if (!B.route.length || B.route[B.route.length - 1] !== pn) { B.node = nearestNode(); goTo(pn); if (!B.route.length) B.route = [pn]; }
           const n = NODES[B.route[0]];
           _q.set(n[0], 0, n[1]);
+          if (B.route[0] === 11) ctx.openCloset?.();
           if (walk(dt, speed, _q)) { B.node = B.route.shift(); }
         }
         break;
@@ -245,7 +249,7 @@ export function makeBurned({ scene, ctx }) {
   };
   function nearestNode() {
     let best = 0, bd = Infinity;
-    NODES.forEach(([x, z], i) => { const d = Math.hypot(x - pos.x, z - pos.z) + (Math.abs((i >= 6 ? 3 : 0) - pos.y) > 1 ? 99 : 0); if (d < bd) { bd = d; best = i; } });
+    NODES.forEach(([x, z], i) => { const d = Math.hypot(x - pos.x, z - pos.z) + (Math.abs((i >= 6 && i <= 9 ? 3 : 0) - pos.y) > 1 ? 99 : 0); if (d < bd) { bd = d; best = i; } });
     return best;
   }
   function enter() {

@@ -5,23 +5,24 @@
 import * as THREE from 'three';
 import { lit, makeScreen, box, cyl, label } from './util.js';
 import { register, makeCarry, makeSnap, makeHinge } from './interact.js';
-import { mats, surfaces, block, YARD_DOOR, HALL, UP, KEY } from './house.js';
+import { mats, surfaces, block, gates, YARD_DOOR, HALL, UP, KEY, CLOSET, CLOSET_DOOR } from './house.js';
 import { buildEngine } from './engine.js';
 import { buildRelay } from './relay.js';
 import { makeBurned, DOOR_POINT } from './burned.js';
 import { NIGHT1_CODE, RECORDS } from './records.js';
-import { sfx, noise } from './audio.js';
+import { sfx, noise, tone } from './audio.js';
 import { drawPaper } from './reader.js';
 
 export const NIGHT_LENGTH = 480;          // seconds of play from 20:00 to 06:00
 const OIL = 300;                          // seconds of light in a full lantern
 const TOP = 0.78;                         // desk height
 
-export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onRelay }) {
+export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onRelay, setLights }) {
   const S = {
     time: 0, relayed: false, dead: false, over: false, attempts: 1,
     found: new Set(),                     // records read: these survive a restart
     status: 'QUIET', faults: 0,
+    power: true, keys: 0, nextCut: 0, outages: 0,
   };
   const root = new THREE.Group();
   scene.add(root);
@@ -42,7 +43,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
 
   const engine = buildEngine({
     parent: desk, x: -0.05, y: TOP, z: 0.02, mats, found: S.found,
-    onKey: () => burned.noise(0.6),
+    onKey: () => { burned.noise(0.6); keyPressed(); },
   });
 
   // ---- the Ledger's terminal: tonight's order, the hour, the yard door ----
@@ -66,6 +67,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   let termKey = '';
   function drawTerm() {
     const c = tscr.ctx, w = 600, h = 440;
+    if (!S.power) { c.fillStyle = '#040302'; c.fillRect(0, 0, w, h); tscr.refresh(); return; }
     c.fillStyle = '#120a04'; c.fillRect(0, 0, w, h);
     c.textAlign = 'left'; c.fillStyle = '#ffb040'; c.font = 'bold 24px "Courier New", monospace';
     c.fillText('LEDGER VII · RELAY HOUSE 9', 24, 40);
@@ -90,7 +92,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
 
   // ---- the last operator's note ----
   const notePages = [
-    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on its terminal. The answer is always somewhere in the records engine. When you have it, take it upstairs to the relay in the headframe room and dial it. The crew below don’t eat until you do.\n\nThe keys are loud. Type what you need and no more.' },
+    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on its terminal. The answer is always somewhere in the records engine. When you have it, take it upstairs to the relay in the headframe room and dial it. The crew below don’t eat until you do.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet at the far end of the hall, by the yard door. Take the lantern: you won’t see your hand in there.' },
     { heading: 'After dark', body: 'They come to the yard door. You’ll hear them scratching first, and the Ledger will tell you.\n\nKeep the bar across the door. They’ll work at it; if it starts to lift, take it off and drop it home again.\n\nThey won’t stand near a light. Hang the lantern on the hook by the hall window when they come and they’ll go. The oil won’t last all night, so put it out when they’re gone.\n\nIf one gets in, hold the light up to it.', sign: '— H. Orrin' },
   ];
   const note = makeScreen(0.17, 0.22, 300, 390, { basic: false });
@@ -213,6 +215,95 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   block(UP.x1 - 0.32, 0.55, UP.x1, 1.25, 2.5, 3.5);
 
   // ======================================================================
+  // The utility closet off the west end of the hall, and the breaker box inside it
+  // ======================================================================
+  // the closet door: hinged on its north side, swings into the closet
+  const cdW = CLOSET_DOOR.z1 - CLOSET_DOOR.z0;
+  const cPivot = new THREE.Group();
+  cPivot.position.set(HALL.x0 + 0.03, 0, CLOSET_DOOR.z0);
+  root.add(cPivot);
+  const cSlab = box(cPivot, 0.04, 2.02, cdW - 0.02, 0, 1.01, cdW / 2, doorWood);
+  const cKnob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), mats.brass);
+  cKnob.position.set(0.04, 1.0, cdW - 0.12); cPivot.add(cKnob);
+  const cSign = label(0.3, 0.08, 256, (c, w, h) => { c.fillStyle = '#c8b890'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1410'; c.font = 'bold 30px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('UTILITY', w / 2, h / 2 + 2); }, { basic: false });
+  cSign.position.set(0.021, 1.6, cdW / 2); cSign.rotation.y = Math.PI / 2; cPivot.add(cSign);
+  const closetIt = makeHinge({ pivot: cPivot, open: -1.6, closedDir: new THREE.Vector3(0, 0, 1), handle: cKnob, hint: 'Utility closet door' });
+  closetIt.clickMeshes = [cKnob, cSlab, cSign];
+  register(closetIt);
+  gates.push({ x0: -2.9, z0: CLOSET_DOOR.z0, x1: -2.1, z1: CLOSET_DOOR.z1, closed: () => Math.abs(closetIt.angle) < 0.9 });
+
+  // the breaker box on the closet's west wall, behind its own cover
+  const brk = new THREE.Group();
+  brk.position.set(CLOSET.x0 + 0.01, 0, (CLOSET.z0 + CLOSET.z1) / 2 + 0.05); brk.rotation.y = Math.PI / 2;
+  root.add(brk);
+  const greyMat = lit({ color: 0x3a3a36 });
+  const BW = 0.42, BH = 0.56, BD = 0.13, BY = 1.35;
+  box(brk, BW, BH, 0.02, 0, BY, 0.01, greyMat);
+  for (const sx of [-1, 1]) box(brk, 0.02, BH, BD, sx * (BW / 2 - 0.01), BY, BD / 2, greyMat);
+  for (const sy of [-1, 1]) box(brk, BW, 0.02, BD, 0, BY + sy * (BH / 2 - 0.01), BD / 2, greyMat);
+  const brkFace = label(BW - 0.04, BH - 0.04, 512, (c, w, h) => {
+    c.fillStyle = '#2a2a26'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#c8a860'; c.font = 'bold 36px monospace'; c.textAlign = 'center'; c.fillText('HOUSE CIRCUIT', w / 2, 52);
+    c.font = '22px monospace'; c.fillText('ENGINE · LEDGER · RELAY', w / 2, 88);
+    c.fillText('UP: ON   DOWN: OFF', w / 2, 150);
+    for (let k = 0; k < 4; k++) { c.fillStyle = '#141412'; c.fillRect(56 + k * 104, 500, 64, 120); c.fillStyle = '#8a8a80'; c.fillRect(68 + k * 104, 512, 40, 50); }
+    c.fillStyle = '#7a1a10'; c.font = 'bold 28px monospace'; c.fillText('MAIN', w / 2, 470);
+  }, { basic: false });
+  brkFace.position.set(0, BY, 0.021); brk.add(brkFace);
+  const lever = new THREE.Group(); lever.position.set(0, BY + 0.04, 0.035); brk.add(lever);
+  box(lever, 0.06, 0.06, 0.03, 0, 0, 0, iron);
+  const leverArm = box(lever, 0.03, 0.15, 0.03, 0, 0.075, 0.02, iron);
+  const leverKnob = box(lever, 0.08, 0.05, 0.05, 0, 0.15, 0.03, lit({ color: 0x7a1a10, emissive: 0x200402 }));
+  const leverPP = new THREE.Object3D(); leverPP.position.set(0, 0.15, 0.04); lever.add(leverPP);
+  function setLever(on) { lever.rotation.x = on ? -0.3 : Math.PI + 0.3; }
+  setLever(true);
+  // the cover: a steel door you swing open towards you
+  const cover = new THREE.Group(); cover.position.set(-BW / 2, BY, BD); brk.add(cover);
+  const coverPanel = new THREE.Group(); cover.add(coverPanel);
+  box(coverPanel, BW, BH, 0.015, BW / 2, 0, 0.008, lit({ color: 0x4a4a44 }));
+  const coverSign = label(0.26, 0.1, 256, (c, w, h) => { c.fillStyle = '#d8c020'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1410'; for (let k = -2; k < 12; k++) { c.beginPath(); c.moveTo(k * 24, h); c.lineTo(k * 24 + 12, h); c.lineTo(k * 24 + 12 + h, 0); c.lineTo(k * 24 + h, 0); c.fill(); } c.fillStyle = '#d8c020'; c.fillRect(30, 18, w - 60, h - 36); c.fillStyle = '#1a1410'; c.font = 'bold 30px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DANGER', w / 2, h / 2 + 2); }, { basic: false });
+  coverSign.position.set(BW / 2, 0.12, 0.017); coverPanel.add(coverSign);
+  const latch = box(coverPanel, 0.03, 0.08, 0.025, BW - 0.04, 0, 0.025, mats.brass);
+  const coverIt = makeHinge({ pivot: cover, open: -1.9, closedDir: new THREE.Vector3(1, 0, 0), handle: coverPanel, hint: 'Breaker box: open the cover' });
+  coverIt.grabPoint = latch;
+  register(coverIt);
+  const canSeeBreaker = () => lightNear(brk.localToWorld(new THREE.Vector3(0, BY, 0.3)), 2.0);
+  const breakerIt = register({
+    obj: lever, clickMeshes: [leverKnob, leverArm], pressPoint: leverPP, pressReach: 0.07,
+    get hint() { return S.power ? 'Main breaker (on)' : canSeeBreaker() ? 'Main breaker: tripped. Push it up' : 'Too dark to see the breaker. Bring a light'; },
+    press() {
+      if (!coverIt.open) return;
+      if (S.power) { sfx.click(); return; }
+      if (!canSeeBreaker()) { sfx.buzz(); return; }
+      restorePower();
+    },
+    unpress() {},
+  });
+  function applyPower() {
+    engine.setPower(S.power); relay.setPower(S.power); setLever(S.power); setLights?.(S.power); drawTerm();
+  }
+  function cutPower() {
+    if (!S.power) return;
+    S.power = false; S.outages++;
+    noise(200, 0.5, 0.5, 1); tone(120, 1.2, 0.1, 'sawtooth', 40);
+    burned.noise(12);              // the dark brings them sooner
+    applyPower();
+  }
+  function restorePower() {
+    S.power = true;
+    sfx.clunk(); tone(50, 0.8, 0.08, 'sawtooth', 100);
+    S.nextCut = S.keys + 30 + Math.random() * 20;
+    applyPower();
+  }
+  // the engine draws hard: after enough typing, the circuit trips
+  function keyPressed() {
+    if (!S.power || S.relayed || S.outages >= 2) return;
+    S.keys++;
+    if (S.keys >= S.nextCut) cutPower();
+  }
+  S.nextCut = 18 + Math.random() * 12;
+
+  // ======================================================================
   // The Burned
   // ======================================================================
   const _pp = new THREE.Vector3();
@@ -233,6 +324,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
       burstDoor: () => { noise(300, 0.4, 0.6, 1); sfx.clunk(); doorIt.target = 1.55; },
       status: (s) => { if (s !== S.status) { S.status = s; drawTerm(); } },
       onCatch: () => die(),
+      openCloset: () => { if (Math.abs(closetIt.angle) < 1.2 && closetIt.target === null) { noise(300, 0.3, 0.5, 1); closetIt.target = -1.6; } },
     },
   });
   void _pp; void DOOR_POINT; void KEY; void cyl;
@@ -248,16 +340,18 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   function reset() {
     S.time = 0; S.relayed = false; S.dead = false; S.over = false; S.status = 'QUIET'; S.faults = 0; S.doorWasOpen = false;
     S.attempts++;
+    S.power = true; S.keys = 0; S.outages = 0; S.nextCut = 18 + Math.random() * 12;
     // put everything back where the night started
     for (const h of [lanternIt, barIt]) { if (h.holder) { h.holder.held = null; h.holder = null; } }
     L.lit = false; L.oil = OIL;
     lanternIt.snapTo(deskSnap);
     doorIt.target = null; doorIt.set(0);
+    closetIt.target = null; closetIt.set(0); coverIt.target = null; coverIt.set(0);
     barIt.snapTo(barSnap);
     burned.reset();
     relay.reset();
     engine.reset();
-    drawTerm();
+    applyPower();
   }
 
   // start of the night
@@ -268,7 +362,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   let termT = 0;
   return {
     S, parts: { engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
-    toggleLantern, lanternPos, reset,
+    toggleLantern, lanternPos, reset, cutPower, restorePower, breakerIt, closetIt, coverIt,
     update(dt, t) {
       if (S.dead || S.over) return;
       // the clock runs faster once the orders are away: just hold on till dawn

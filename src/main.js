@@ -39,7 +39,8 @@ camera.position.set(0, 1.6, 0);
 player.add(camera);
 
 // Light: cold night from above, the city's fire through the window, and the lantern
-scene.add(new THREE.HemisphereLight(0x4a5070, 0x24140c, 0.6));
+const hemi = new THREE.HemisphereLight(0x4a5070, 0x24140c, 0.6);
+scene.add(hemi);
 const fireLight = new THREE.DirectionalLight(0xff7a3a, 0.7);
 fireLight.position.set(-4, 3, -8);
 scene.add(fireLight);
@@ -145,8 +146,10 @@ function restartNight(lines) {
   showCard(lines, 7);
   fade = { t: 1, dir: -1, then: null };
 }
+let powerOn = true;
 const night = buildNight1({
   scene, camera, player, speak,
+  setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.6 : 0.1; backFill.visible = on; upFill.visible = on; },
   onDeath: () => {
     // something grabs you from behind; the screen goes black
     noise(5000, 0.25, 0.5, 1, 'highpass'); noise(300, 0.6, 0.6, 0.7); tone(60, 1.2, 0.3, 'sawtooth', 30);
@@ -325,7 +328,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (reader.open) return;
   // the telegraph key works on press and release, so it can't wait for the click
   const hit = deskPick(e.clientX, e.clientY);
-  if (hit?.it?.press && hit.it.pressPoint && !deskHand.held) { deskPressing = hit.it; hit.it.press(null); typing = !!hit.it.engineKey; }
+  if (hit?.it?.press && hit.it.pressPoint && !hit.snap) { deskPressing = hit.it; hit.it.press(null); typing = !!hit.it.engineKey; }
 });
 window.addEventListener('pointermove', (e) => {
   if (!dragging) {
@@ -359,6 +362,8 @@ function desktopUse(cx, cy) {
   if (held) {
     // holding something: click where it should go
     if (hit?.snap && hit.snap.accepts(held)) { deskHand.held = null; held.snapTo(hit.snap); return; }
+    // your other hand is free: doors and covers still open
+    if (hit?.it?.click && hit.it !== held) { hit.it.click(); return; }
     sfx.buzz();
     return;
   }
@@ -460,7 +465,7 @@ renderer.setAnimationLoop(() => {
   city.update(dt, t);
   windowFill.intensity = 1.1 + Math.sin(t * 2.1) * 0.15 + Math.sin(t * 5.3) * 0.08;
   yardGlow.intensity = 0.5 + Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.1) * 0.06;
-  hallFill.intensity = 0.45 + Math.sin(t * 1.7) * 0.1 + Math.sin(t * 4.1) * 0.05;
+  hallFill.intensity = powerOn ? 0.45 + Math.sin(t * 1.7) * 0.1 + Math.sin(t * 4.1) * 0.05 : 0.04;
   if (cardTimer > 0 && (cardTimer -= dt) <= 0 && !finished) card.mesh.visible = false;
   if (fade.dir) {
     fade.t = THREE.MathUtils.clamp(fade.t + fade.dir * dt / (fade.dir > 0 ? 0.35 : 1.2), 0, 1);

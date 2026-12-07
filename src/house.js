@@ -15,6 +15,7 @@ function floor(x0, z0, x1, z1, y, pads = {}) {
 }
 const obstacles = [];   // [x0, z0, x1, z1, yMin, yMax]: no standing here at those heights
 export function block(x0, z0, x1, z1, yMin = -0.5, yMax = 0.5) { obstacles.push([x0, z0, x1, z1, yMin, yMax]); }
+export const gates = [];  // { x0, z0, x1, z1, closed() }: no passing while shut
 const yOf = (f, x, z) => (typeof f.y === 'function' ? f.y(x, z) : f.y);
 
 // The floor height you'd be standing on at (x, z), coming from height `from`; null if you can't.
@@ -27,6 +28,7 @@ export function standAt(x, z, from = 0) {
     let hit = false;
     for (const [a, b, c, e, lo, hi] of obstacles) if (x > a - 0.12 && x < c + 0.12 && z > b - 0.12 && z < e + 0.12 && y >= lo && y < hi) { hit = true; break; }
     if (hit) continue;
+    if (gates.some((g) => g.closed() && x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1)) continue;
     best = y; bestD = d;
   }
   return best;
@@ -53,12 +55,16 @@ export const KEY_DOOR = { x0: -1.9, x1: -1.0 };      // key room <-> hall, in th
 export const YARD_DOOR = { x0: -1.8, x1: -0.8 };     // hall <-> yard, in the z = 4.6 wall
 export const HALL_WIN = { x0: -0.4, x1: 0.6, y0: 1.0, y1: 2.0 };
 export const UP_DOOR = { x0: 5.6, x1: 6.4 };         // landing <-> headframe room, z = 2, y = 3
+export const CLOSET = { x0: -3.7, x1: -2.5, z0: 2.5, z1: 3.8, h: 2.4 };   // utility closet off the hall's west end
+export const CLOSET_DOOR = { z0: 2.7, z1: 3.6 };
 export const SHAFT = { x0: 2.8, x1: 4.4, z0: -1.6, z1: 0.2 };
 const ramp = (x) => STAIRS.rise * THREE.MathUtils.clamp((x - STAIRS.x0) / (STAIRS.x1 - STAIRS.x0), 0, 1);
 
 floor(KEY.x0, KEY.z0, KEY.x1, KEY.z1, 0);
 floor(HALL.x0, HALL.z0, HALL.x1, HALL.z1, 0);
 floor(KEY_DOOR.x0, 1.6, KEY_DOOR.x1, 2.4, 0, { x0: 0.12, x1: 0.12, z0: 0, z1: 0 });
+floor(CLOSET.x0, CLOSET.z0, CLOSET.x1, CLOSET.z1, 0, { x0: 0.2, x1: 0, z0: 0.2, z1: 0.2 });
+floor(-2.9, CLOSET_DOOR.z0, -2.1, CLOSET_DOOR.z1, 0, { x0: 0, x1: 0, z0: 0.14, z1: 0.14 });
 floor(STAIRS.x0, STAIRS.z0, STAIRS.x1, STAIRS.z1, (x) => ramp(x), { x0: 0, x1: 0 });
 floor(5.5, 2, 6.5, 4.6, 3, { x0: 0 });                                          // landing
 floor(UP_DOOR.x0, 1.6, UP_DOOR.x1, 2.4, 3, { x0: 0.1, x1: 0.1, z0: 0, z1: 0 });
@@ -227,7 +233,24 @@ export function buildHouse(scene) {
     { x0: HALL.x1 - YARD_DOOR.x1, x1: HALL.x1 - YARD_DOOR.x0, y0: 0, y1: 2.1 },
     { x0: HALL.x1 - HALL_WIN.x1, x1: HALL.x1 - HALL_WIN.x0, y0: HALL_WIN.y0, y1: HALL_WIN.y1 },
   ], (HALL.x0 + HALL.x1) / 2, 0, HALL.z1, Math.PI);
-  holedWall(house, 2.6, HALL.h, [], HALL.x0, 0, (HALL.z0 + HALL.z1) / 2, Math.PI / 2);
+  // west wall with the utility closet's doorway (seen from the hall, its left end is at z = HALL.z1)
+  holedWall(house, 2.6, HALL.h, [{ x0: HALL.z1 - CLOSET_DOOR.z1, x1: HALL.z1 - CLOSET_DOOR.z0, y0: 0, y1: 2.05 }], HALL.x0, 0, (HALL.z0 + HALL.z1) / 2, Math.PI / 2);
+  doorFrame(house, HALL.x0, 0, (CLOSET_DOOR.z0 + CLOSET_DOOR.z1) / 2, Math.PI / 2, CLOSET_DOOR.z1 - CLOSET_DOOR.z0, 2.05);
+  // the closet: a cramped box with bare plaster and a shelf
+  {
+    const C = CLOSET, cz = (C.z0 + C.z1) / 2, cl = C.z1 - C.z0, cw = C.x1 - C.x0;
+    slab(house, C.x0, C.z0, C.x1, C.z1, 0.001, mats.floor);
+    slab(house, C.x0, C.z0, C.x1, C.z1, C.h, mats.ceiling, false);
+    holedWall(house, cl, C.h, [], C.x0, 0, cz, Math.PI / 2);                                     // west (faces +x)
+    holedWall(house, cw, C.h, [], (C.x0 + C.x1) / 2, 0, C.z0, 0);                                // north (faces +z)
+    holedWall(house, cw, C.h, [], (C.x0 + C.x1) / 2, 0, C.z1, Math.PI);                          // south (faces -z)
+    holedWall(house, cl, C.h, [{ x0: CLOSET_DOOR.z0 - C.z0, x1: CLOSET_DOOR.z1 - C.z0, y0: 0, y1: 2.05 }], C.x1 - 0.002, 0, cz, -Math.PI / 2);  // east, closet side
+    const shelfWood = lit({ color: 0x2e2016 });
+    box(house, 0.3, 0.03, cl - 0.1, C.x0 + 0.17, 1.75, cz, shelfWood);
+    for (let k = 0; k < 3; k++) box(house, 0.12, 0.16, 0.12, C.x0 + 0.15, 1.85, C.z0 + 0.3 + k * 0.32, lit({ color: [0x4a3a28, 0x3a3a36, 0x5a2a18][k] }));
+    cyl(house, 0.13, 0.28, C.x0 + 0.3, 0.14, C.z1 - 0.3, mats.iron, 14, 0.11);                  // a bucket
+    const sweep = box(house, 0.03, 1.3, 0.03, C.x1 - 0.2, 0.65, C.z1 - 0.12, shelfWood); sweep.rotation.x = 0.15;
+  }
   holedWall(house, 2.6, HALL.h, [], HALL.x1, 0, (HALL.z0 + HALL.z1) / 2, -Math.PI / 2);
   // a stores door under the headframe room, locked tonight
   const storesDoor = sealedDoor(house, 4.2, HALL.z0 + 0.01, 0, 'STORES', 'LOCKED TONIGHT', true);
