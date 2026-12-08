@@ -71,6 +71,41 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   }
 
+  // ---- a wind-up desk clock: it keeps going when the power doesn't ----
+  const clock = new THREE.Group();
+  clock.position.set(-0.6, TOP, -0.17); clock.rotation.y = 0.35;
+  desk.add(clock);
+  const clockWood = lit({ color: 0x3a2214 });
+  box(clock, 0.2, 0.025, 0.09, 0, 0.0125, 0, clockWood);                           // plinth
+  const caseM = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 28), clockWood);
+  caseM.rotation.x = Math.PI / 2; caseM.position.set(0, 0.11, 0); clock.add(caseM);
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.007, 8, 28), mats.brass);
+  bezel.position.set(0, 0.11, 0.031); clock.add(bezel);
+  const dial = label(0.15, 0.15, 256, (c, w, h) => {
+    c.fillStyle = '#e8dcc0'; c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1a1006'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 26px Georgia';
+    for (let k = 1; k <= 12; k++) { const a = k * Math.PI / 6; c.fillText(String(k), w / 2 + Math.sin(a) * w * 0.36, h / 2 - Math.cos(a) * h * 0.36); }
+    for (let k = 0; k < 60; k++) { const a = k * Math.PI / 30, r0 = k % 5 ? 0.45 : 0.43; c.fillRect(w / 2 + Math.sin(a) * w * r0 - 1, h / 2 - Math.cos(a) * h * r0 - 1, 2, 2); }
+    c.font = 'italic 13px Georgia'; c.fillText('Concordat', w / 2, h * 0.66);
+  }, { basic: false, transparent: true });
+  dial.position.set(0, 0.11, 0.0305); clock.add(dial);
+  const handMat = lit({ color: 0x141008 });
+  const mkHand = (len, wid, z) => { const g = new THREE.Group(); g.position.set(0, 0.11, z); clock.add(g); box(g, wid, len, 0.002, 0, len / 2 - 0.008, 0, handMat); return g; };
+  const hourHand = mkHand(0.04, 0.006, 0.033), minHand = mkHand(0.062, 0.004, 0.035);
+  for (const fx of [-0.06, 0.06]) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), mats.brass); f.position.set(fx, 0.2, 0); clock.add(f); }   // bells
+  surfaces.push({ x0: -0.72, z0: -1.68, x1: -0.48, z1: -1.56, y: TOP + 0.03 });
+  register({ obj: clock, clickMeshes: [caseM, dial], get hint() { return `Desk clock: ${clockText()}`; } });
+  let lastMin = -1;
+  function updateClock() {
+    const m = 20 * 60 + S.time * 600 / NIGHT_LENGTH;
+    minHand.rotation.z = -((m % 60) / 60) * Math.PI * 2;
+    hourHand.rotation.z = -(((m / 60) % 12) / 12) * Math.PI * 2;
+    // a soft tick every game minute
+    const whole = Math.floor(m);
+    if (whole !== lastMin) { if (lastMin >= 0) noise(5200, 0.012, 0.03, 6); lastMin = whole; }
+  }
+  updateClock();
+
   // ---- the last operator's note ----
   const notePages = [
     { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on the relay monitor, the second screen on the desk. The answer is always somewhere in the records engine. When you have it, key it into the relay and send it. The crew below don’t eat until you do. Then go up to bed: the Ledger wants its operator fit, and it counts the hours you sleep.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet under the stairs. Take the lantern: you won’t see your hand in there.' },
@@ -334,6 +369,7 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
     relay.reset();
     engine.reset();
     applyPower();
+    updateClock();
   }
 
   // start of the night
@@ -343,7 +379,7 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
 
   let termT = 0;
   return {
-    S, parts: { engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
+    S, parts: { clock, engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
     toggleLantern, lanternPos, reset, cutPower, restorePower, breakerIt, closetIt, coverIt, bedIt,
     update(dt, t) {
       if (S.dead || S.over) return;
@@ -357,6 +393,7 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
       lanternLight.intensity = L.lit ? 2.2 + Math.sin(t * 13) * 0.12 + Math.sin(t * 31) * 0.08 : 0;
       flame.visible = L.lit;
       if ((termT -= dt) <= 0) { termT = 0.5; drawTerm(); }
+      updateClock();
     },
   };
 }

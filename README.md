@@ -15,6 +15,7 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
 - **Find the code.** The desk under the key room window has two monitors. The second one, the **relay monitor**, gives tonight's rule: *the account number of the foreman of Works crew 7*.
   - Search the **records engine** for shift logs, indenture files, statements and notices.
   - Some records are traps: an old acting foreman, and another Hask with a similar number.
+  - A wind-up **desk clock** shows the hour. It ticks quietly and keeps going when the power cuts out.
 - **Send it.** Key the five figures into the relay monitor's keypad and press SEND.
   - Three wrong codes lock the line for a minute.
   - When the code is right, the crew answer down the telegraph and the Ledger thanks you.
@@ -63,7 +64,7 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 | --- | --- |
 | `src/main.js` | Renderer, VR hands and desktop controls, walking (including stairs), typing focus, cards, death fade, main loop |
 | `src/house.js` | The relay house: key room, hall and stairs, utility closet under the stairs, bedroom upstairs; where you can stand and where things rest |
-| `src/night1.js` | Night one: desk, operator's note, lantern and oil, yard door and drop bar, closet door and breaker box, power cuts, the bed, clock, dawn and restart |
+| `src/night1.js` | Night one: desk, desk clock, operator's note, lantern and oil, yard door and drop bar, closet door and breaker box, power cuts, the bed, clock, dawn and restart |
 | `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
 | `src/records.js` | The station's records and the search rule; night one's code |
 | `src/relay.js` | The relay monitor: tonight's order, the hour, the yard door, a keypad, faults and lockout |
