@@ -1,5 +1,5 @@
-// The Lift Head relay house: the key room, the hall and its stairs, and the headframe
-// room upstairs over the shaft. Also where you can stand and where things can rest.
+// The Lift Head relay house: the key room, the hall with its stairs and the utility closet
+// under them, and the operator's bedroom upstairs. Also where you can stand and where things can rest.
 import * as THREE from 'three';
 import { lit, canvasTexture, speckle, box, cyl, label } from './util.js';
 
@@ -54,24 +54,27 @@ export const WIN = { x0: -1.8, x1: 1.8, y0: 1.05, y1: 2.55 };
 export const KEY_DOOR = { x0: -1.9, x1: -1.0 };      // key room <-> hall, in the z = 2 wall
 export const YARD_DOOR = { x0: -1.8, x1: -0.8 };     // hall <-> yard, in the z = 4.6 wall
 export const HALL_WIN = { x0: -0.4, x1: 0.6, y0: 1.0, y1: 2.0 };
-export const UP_DOOR = { x0: 5.6, x1: 6.4 };         // landing <-> headframe room, z = 2, y = 3
-export const CLOSET = { x0: -3.7, x1: -2.5, z0: 2.5, z1: 3.8, h: 2.4 };   // utility closet off the hall's west end
-export const CLOSET_DOOR = { z0: 2.7, z1: 3.6 };
-export const SHAFT = { x0: 2.8, x1: 4.4, z0: -1.6, z1: 0.2 };
+export const UP_DOOR = { x0: 5.6, x1: 6.4 };         // landing <-> bedroom, z = 2, y = 3
+export const CLOSET = { x0: 3.75, x1: 5.5, z0: 3.6, z1: 4.6 };   // utility closet under the high end of the stairs
+export const CLOSET_DOOR = { x0: 4.45, x1: 5.15, h: 1.95 };       // in its north wall, z = 3.6
+export const BED = { x0: 2.6, x1: 3.6, z0: -1.95, z1: 0.1 };      // the operator's bed, upstairs
 const ramp = (x) => STAIRS.rise * THREE.MathUtils.clamp((x - STAIRS.x0) / (STAIRS.x1 - STAIRS.x0), 0, 1);
 
 floor(KEY.x0, KEY.z0, KEY.x1, KEY.z1, 0);
 floor(HALL.x0, HALL.z0, HALL.x1, HALL.z1, 0);
 floor(KEY_DOOR.x0, 1.6, KEY_DOOR.x1, 2.4, 0, { x0: 0.12, x1: 0.12, z0: 0, z1: 0 });
-floor(CLOSET.x0, CLOSET.z0, CLOSET.x1, CLOSET.z1, 0, { x0: 0.2, x1: 0, z0: 0.2, z1: 0.2 });
-floor(-2.9, CLOSET_DOOR.z0, -2.1, CLOSET_DOOR.z1, 0, { x0: 0, x1: 0, z0: 0.14, z1: 0.14 });
+// the closet floor sits a hair above the hall's so the under-stairs block (below 5 mm) keeps
+// the hall out of it everywhere but its doorway
+floor(CLOSET.x0, CLOSET.z0, CLOSET.x1, CLOSET.z1, 0.01, { x0: 0.2, x1: 0.2, z0: 0.2, z1: 0.2 });
+floor(CLOSET_DOOR.x0, 3.25, CLOSET_DOOR.x1, 3.95, 0.01, { x0: 0.12, x1: 0.12, z0: 0, z1: 0 });
 floor(STAIRS.x0, STAIRS.z0, STAIRS.x1, STAIRS.z1, (x) => ramp(x), { x0: 0, x1: 0 });
 floor(5.5, 2, 6.5, 4.6, 3, { x0: 0 });                                          // landing
 floor(UP_DOOR.x0, 1.6, UP_DOOR.x1, 2.4, 3, { x0: 0.1, x1: 0.1, z0: 0, z1: 0 });
 floor(UP.x0, UP.z0, UP.x1, UP.z1, 3);
-block(1.95, 3.6, 5.5, 4.6, -0.5, 0.25);                 // the space under the stairs
+block(1.95, 3.6, 5.5, 4.6, -0.5, 0.005);                // the space under the stairs
 block(5.35, 2.0, 5.6, 3.55, 2.5, 3.5);                  // landing rail
-block(SHAFT.x0, SHAFT.z0, SHAFT.x1, SHAFT.z1, 2.5, 3.5); // the shaft (railed)
+block(BED.x0, BED.z0, BED.x1, BED.z1, 2.5, 3.5);        // the bed
+block(5.6, -2.0, 6.5, -1.4, 2.5, 3.5);                  // wardrobe
 
 // ---------------------------------------------------------------------
 // Materials and textures
@@ -233,35 +236,21 @@ export function buildHouse(scene) {
     { x0: HALL.x1 - YARD_DOOR.x1, x1: HALL.x1 - YARD_DOOR.x0, y0: 0, y1: 2.1 },
     { x0: HALL.x1 - HALL_WIN.x1, x1: HALL.x1 - HALL_WIN.x0, y0: HALL_WIN.y0, y1: HALL_WIN.y1 },
   ], (HALL.x0 + HALL.x1) / 2, 0, HALL.z1, Math.PI);
-  // west wall with the utility closet's doorway (seen from the hall, its left end is at z = HALL.z1)
-  holedWall(house, 2.6, HALL.h, [{ x0: HALL.z1 - CLOSET_DOOR.z1, x1: HALL.z1 - CLOSET_DOOR.z0, y0: 0, y1: 2.05 }], HALL.x0, 0, (HALL.z0 + HALL.z1) / 2, Math.PI / 2);
-  doorFrame(house, HALL.x0, 0, (CLOSET_DOOR.z0 + CLOSET_DOOR.z1) / 2, Math.PI / 2, CLOSET_DOOR.z1 - CLOSET_DOOR.z0, 2.05);
-  // the closet: a cramped box with bare plaster and a shelf
-  {
-    const C = CLOSET, cz = (C.z0 + C.z1) / 2, cl = C.z1 - C.z0, cw = C.x1 - C.x0;
-    slab(house, C.x0, C.z0, C.x1, C.z1, 0.001, mats.floor);
-    slab(house, C.x0, C.z0, C.x1, C.z1, C.h, mats.ceiling, false);
-    holedWall(house, cl, C.h, [], C.x0, 0, cz, Math.PI / 2);                                     // west (faces +x)
-    holedWall(house, cw, C.h, [], (C.x0 + C.x1) / 2, 0, C.z0, 0);                                // north (faces +z)
-    holedWall(house, cw, C.h, [], (C.x0 + C.x1) / 2, 0, C.z1, Math.PI);                          // south (faces -z)
-    holedWall(house, cl, C.h, [{ x0: CLOSET_DOOR.z0 - C.z0, x1: CLOSET_DOOR.z1 - C.z0, y0: 0, y1: 2.05 }], C.x1 - 0.002, 0, cz, -Math.PI / 2);  // east, closet side
-    const shelfWood = lit({ color: 0x2e2016 });
-    box(house, 0.3, 0.03, cl - 0.1, C.x0 + 0.17, 1.75, cz, shelfWood);
-    for (let k = 0; k < 3; k++) box(house, 0.12, 0.16, 0.12, C.x0 + 0.15, 1.85, C.z0 + 0.3 + k * 0.32, lit({ color: [0x4a3a28, 0x3a3a36, 0x5a2a18][k] }));
-    cyl(house, 0.13, 0.28, C.x0 + 0.3, 0.14, C.z1 - 0.3, mats.iron, 14, 0.11);                  // a bucket
-    const sweep = box(house, 0.03, 1.3, 0.03, C.x1 - 0.2, 0.65, C.z1 - 0.12, shelfWood); sweep.rotation.x = 0.15;
-  }
-  holedWall(house, 2.6, HALL.h, [], HALL.x1, 0, (HALL.z0 + HALL.z1) / 2, -Math.PI / 2);
+  holedWall(house, 2.6, HALL.h, [], HALL.x0, 0, (HALL.z0 + HALL.z1) / 2, Math.PI / 2);
   // a stores door under the headframe room, locked tonight
   const storesDoor = sealedDoor(house, 4.2, HALL.z0 + 0.01, 0, 'STORES', 'LOCKED TONIGHT', true);
   // stairs: solid steps up along the south wall
   const stepMat = lit({ map: woodTexture('#33241a', '#22170e', false) });
   const N = 16, run = (STAIRS.x1 - STAIRS.x0) / N, rise = STAIRS.rise / N, sd = STAIRS.z1 - STAIRS.z0;
+  const zc = (STAIRS.z0 + STAIRS.z1) / 2;
   for (let i = 0; i < N; i++) {
-    const top = rise * (i + 1);
-    box(house, run, top, sd, STAIRS.x0 + run * (i + 0.5), top / 2, (STAIRS.z0 + STAIRS.z1) / 2, stepMat);
+    const top = rise * (i + 1), xc = STAIRS.x0 + run * (i + 0.5);
+    // solid at the low end; above the closet, just treads and risers
+    if (xc < CLOSET.x0) box(house, run, top, sd, xc, top / 2, zc, stepMat);
+    else { box(house, run, 0.05, sd, xc, top - 0.025, zc, stepMat); box(house, 0.03, rise, sd, xc - run / 2 + 0.015, top - rise / 2, zc, stepMat); }
     box(house, run + 0.01, 0.025, sd + 0.02, STAIRS.x0 + run * (i + 0.5), top, (STAIRS.z0 + STAIRS.z1) / 2 - 0.0, mats.trim);
   }
+  buildCloset(house, ramp, rise);
   // landing slab and its underside
   box(house, 1.0, 0.15, HALL.z1 - HALL.z0, 6.0, 2.925, (HALL.z0 + HALL.z1) / 2, stepMat);
   slab(house, 5.5, HALL.z0, 6.5, HALL.z1, 3.001, mats.floor);
@@ -298,13 +287,9 @@ export function buildHouse(scene) {
   yardBack.rotation.y = Math.PI;
   house.add(yardBack);
 
-  // ---------------- headframe room, upstairs ----------------
+  // ---------------- the operator's bedroom, upstairs ----------------
   const U = UP;
-  // floor with the shaft cut out of it
-  slab(house, U.x0, U.z0, SHAFT.x0, U.z1, U.y, mats.floor);
-  slab(house, SHAFT.x1, U.z0, U.x1, U.z1, U.y, mats.floor);
-  slab(house, SHAFT.x0, U.z0, SHAFT.x1, SHAFT.z0, U.y, mats.floor);
-  slab(house, SHAFT.x0, SHAFT.z1, SHAFT.x1, U.z1, U.y, mats.floor);
+  slab(house, U.x0, U.z0, U.x1, U.z1, U.y, mats.floor);
   slab(house, U.x0, U.z0, U.x1, U.z1, U.y + U.h, mats.ceiling, false);
   holedWall(house, 4, U.h, [], U.x0, U.y, 0, Math.PI / 2);
   holedWall(house, 4, U.h, [], U.x1, U.y, 0, -Math.PI / 2);
@@ -312,52 +297,101 @@ export function buildHouse(scene) {
   holedWall(house, 4, U.h, [{ x0: U.x1 - UP_DOOR.x1, x1: U.x1 - UP_DOOR.x0, y0: 0, y1: 2.1 }], (U.x0 + U.x1) / 2, U.y, U.z1, Math.PI);
   doorFrame(house, (UP_DOOR.x0 + UP_DOOR.x1) / 2, U.y, U.z1, Math.PI, UP_DOOR.x1 - UP_DOOR.x0, 2.1);
   doorFrame(house, (UP_DOOR.x0 + UP_DOOR.x1) / 2, U.y, U.z1, 0, UP_DOOR.x1 - UP_DOOR.x0, 2.1);
-  // upstairs window over the city
+  // window over the city
   const uwx = U.x0 + 2.2, uwy = U.y + 1.55;
   for (const x of [uwx - 1.03, uwx + 1.03]) box(house, 0.06, 1.2, 0.12, x, uwy, U.z0 + 0.03, frame);
   for (const y of [uwy - 0.58, uwy + 0.58]) box(house, 2.12, 0.06, 0.12, uwx, y, U.z0 + 0.03, frame);
   box(house, 0.04, 1.1, 0.05, uwx, uwy, U.z0 + 0.01, frame);
   house.add(grimeGlass(2.0, 1.1, uwx, uwy, U.z0 - 0.005, 0));
-  // skylight (boarded for now; a way in on night six)
+  // thin curtains either side
+  const curtain = lit({ color: 0x4a2a20, side: THREE.DoubleSide });
+  for (const cx of [uwx - 1.15, uwx + 1.15]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.6), curtain); c.position.set(cx, uwy - 0.05, U.z0 + 0.08); house.add(c); }
+  // skylight (boarded for now; a way in on a later night)
   box(house, 1.2, 0.02, 0.9, 5.4, U.y + U.h - 0.01, -1.0, lit({ color: 0x0a0c12 }));
   for (let k = 0; k < 3; k++) box(house, 1.3, 0.03, 0.12, 5.4, U.y + U.h - 0.03, -1.3 + k * 0.3, mats.trim);
-  // the shaft: a black pit with a railing, the cage cable vanishing down it
-  const pitMat = lit({ color: 0x0c0a08, side: THREE.DoubleSide });
-  const pd = 14;
-  for (const [w, x, z, ry] of [[SHAFT.x1 - SHAFT.x0, (SHAFT.x0 + SHAFT.x1) / 2, SHAFT.z0, 0], [SHAFT.x1 - SHAFT.x0, (SHAFT.x0 + SHAFT.x1) / 2, SHAFT.z1, 0], [SHAFT.z1 - SHAFT.z0, SHAFT.x0, (SHAFT.z0 + SHAFT.z1) / 2, Math.PI / 2], [SHAFT.z1 - SHAFT.z0, SHAFT.x1, (SHAFT.z0 + SHAFT.z1) / 2, Math.PI / 2]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, pd), pitMat);
-    m.position.set(x, U.y - pd / 2, z); m.rotation.y = ry;
-    house.add(m);
-  }
-  slab(house, SHAFT.x0, SHAFT.z0, SHAFT.x1, SHAFT.z1, U.y - pd + 0.1, mats.black);
-  const sx = (SHAFT.x0 + SHAFT.x1) / 2, sz = (SHAFT.z0 + SHAFT.z1) / 2;
-  for (const [x0, z0r, x1, z1r] of [[SHAFT.x0, SHAFT.z0, SHAFT.x1, SHAFT.z0], [SHAFT.x0, SHAFT.z1, SHAFT.x1, SHAFT.z1], [SHAFT.x1, SHAFT.z0, SHAFT.x1, SHAFT.z1]]) {
-    const len = Math.hypot(x1 - x0, z1r - z0r);
-    const r = box(house, len, 0.05, 0.05, (x0 + x1) / 2, U.y + 1.0, (z0r + z1r) / 2, railMat);
-    r.rotation.y = -Math.atan2(z1r - z0r, x1 - x0);
-    for (let k = 0; k <= 3; k++) box(house, 0.035, 1.0, 0.035, x0 + (x1 - x0) * k / 3, U.y + 0.5, z0r + (z1r - z0r) * k / 3, railMat);
-  }
-  // the winding wheel overhead, and the cable down the shaft
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 8, 32), mats.iron);
-  wheel.position.set(sx, U.y + 1.9, sz); wheel.rotation.y = Math.PI / 2;
-  house.add(wheel);
-  for (let k = 0; k < 6; k++) { const s = box(house, 0.03, 1.4, 0.03, sx, U.y + 1.9, sz, mats.iron); s.rotation.x = k * Math.PI / 6; }
-  box(house, 0.12, 0.12, 1.8, sx, U.y + 1.9, sz, mats.iron);                       // axle
-  cyl(house, 0.012, pd, sx, U.y + 1.2 - pd / 2, sz, mats.iron, 6);                 // cable down the shaft
-  const plate = label(0.5, 0.18, 512, (c, w, h) => {
-    c.fillStyle = '#c8b890'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7a1a10'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
-    c.fillStyle = '#7a1a10'; c.font = 'bold 40px Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('SHAFT  ·  TO THE WORKS', w / 2, h / 2 - 12); c.font = 'bold 20px monospace'; c.fillText('CAGE OUT OF SERVICE BY ORDER', w / 2, h / 2 + 30);
-  }, { basic: false });
-  plate.position.set(SHAFT.x1 + 0.03, U.y + 0.75, sz); plate.rotation.y = Math.PI / 2;
-  house.add(plate);
+  const bed = buildBed(house);
+  // a rug, a nightstand with a candle stub, a wardrobe, a washstand
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1).rotateX(-Math.PI / 2), lit({ map: canvasTexture(256, 176, (g, w, h) => {
+    g.fillStyle = '#4a1a14'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a6a3a'; g.lineWidth = 8; g.strokeRect(12, 12, w - 24, h - 24);
+    g.strokeStyle = '#2a0e0a'; g.lineWidth = 4; g.strokeRect(30, 30, w - 60, h - 60); speckle(g, w, h, 900, ['#3a120e', '#5a2218']);
+  }) }));
+  rug.position.set(4.4, U.y + 0.004, -0.4); house.add(rug);
+  const nightWood = lit({ color: 0x2e1e14 });
+  box(house, 0.4, 0.5, 0.36, 2.75, U.y + 0.25, 0.4, nightWood);
+  box(house, 0.44, 0.03, 0.4, 2.75, U.y + 0.515, 0.4, mats.trim);
+  cyl(house, 0.035, 0.02, 2.75, U.y + 0.54, 0.4, mats.brass, 12);
+  cyl(house, 0.018, 0.06, 2.75, U.y + 0.58, 0.4, lit({ color: 0xd8ccb0 }), 10);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
+  flame.scale.y = 1.8; flame.position.set(2.75, U.y + 0.625, 0.4); house.add(flame);
+  const candle = new THREE.PointLight(0xffa850, 0.9, 4.5, 1.6);
+  candle.position.set(2.75, U.y + 0.75, 0.4); house.add(candle);
+  box(house, 0.9, 1.9, 0.55, 6.05, U.y + 0.95, -1.7, nightWood);                  // wardrobe
+  box(house, 0.02, 1.7, 0.01, 6.05, U.y + 0.95, -1.42, mats.trim);
+  for (const hx of [5.98, 6.12]) cyl(house, 0.012, 0.06, hx, U.y + 1.0, -1.4, mats.brass, 8).rotation.x = Math.PI / 2;
+  box(house, 0.6, 0.8, 0.4, 6.25, U.y + 0.4, 0.9, nightWood);                    // washstand
+  cyl(house, 0.17, 0.08, 6.25, U.y + 0.84, 0.9, lit({ color: 0xc8c0b0 }), 16, 0.12);
+  surfaces.push({ x0: 5.95, z0: 0.7, x1: 6.5, z1: 1.1, y: U.y + 0.8 }, { x0: 2.55, z0: 0.22, x1: 2.95, z1: 0.58, y: U.y + 0.53 });
+  block(5.95, 0.7, 6.5, 1.1, 2.5, 3.5); block(2.55, 0.22, 2.95, 0.58, 2.5, 3.5);
 
-  return { house, batteryDoor, storesDoor, yardGlow, frosted };
+  return { house, batteryDoor, storesDoor, yardGlow, frosted, bed, candle };
 }
 
 // ---------------------------------------------------------------------
 // Pieces
 // ---------------------------------------------------------------------
+// The utility closet under the stairs: a sloping ceiling (the stairs' underside), plastered
+// walls, a low doorway on the hall side. The door and the breaker box are night props.
+function buildCloset(house, ramp, rise) {
+  const C = CLOSET, D = CLOSET_DOOR;
+  const under = (x) => ramp(x) - rise - 0.02;                  // the underside of the treads
+  const y0 = under(C.x0), y1 = Math.min(under(C.x1), 2.84);
+  // north wall, both faces: a shape with the doorway cut out of it
+  const shape = new THREE.Shape([new THREE.Vector2(C.x0, 0), new THREE.Vector2(C.x1, 0), new THREE.Vector2(C.x1, y1), new THREE.Vector2(C.x0, y0)]);
+  shape.holes.push(new THREE.Path([new THREE.Vector2(D.x0, 0), new THREE.Vector2(D.x0, D.h), new THREE.Vector2(D.x1, D.h), new THREE.Vector2(D.x1, 0)]));
+  const geo = new THREE.ShapeGeometry(shape);
+  const inner = new THREE.Mesh(geo, mats.plaster); inner.position.z = C.z0 + 0.005; house.add(inner);               // faces +z (inside)
+  const outer = new THREE.Mesh(geo, mats.wain); outer.rotation.y = Math.PI; outer.scale.x = -1; outer.position.z = C.z0 - 0.005; house.add(outer);  // faces -z (hall)
+  // trim along the stairs' edge, and around the doorway
+  const edge = box(house, Math.hypot(C.x1 - C.x0, y1 - y0) + 0.04, 0.05, 0.04, (C.x0 + C.x1) / 2, (y0 + y1) / 2, C.z0 - 0.02, mats.trim);
+  edge.rotation.z = Math.atan2(y1 - y0, C.x1 - C.x0);
+  doorFrame(house, (D.x0 + D.x1) / 2, 0, C.z0, Math.PI, D.x1 - D.x0, D.h);
+  doorFrame(house, (D.x0 + D.x1) / 2, 0, C.z0, 0, D.x1 - D.x0, D.h);
+  // west end (inside face) and east end (both faces: the hall side is under the landing)
+  const west = new THREE.Mesh(new THREE.PlaneGeometry(C.z1 - C.z0, y0), mats.plaster);
+  west.position.set(C.x0 + 0.005, y0 / 2, (C.z0 + C.z1) / 2); west.rotation.y = Math.PI / 2; house.add(west);
+  const eastH = 2.85;
+  const eastIn = new THREE.Mesh(new THREE.PlaneGeometry(C.z1 - C.z0, eastH), mats.plaster);
+  eastIn.position.set(C.x1 - 0.005, eastH / 2, (C.z0 + C.z1) / 2); eastIn.rotation.y = -Math.PI / 2; house.add(eastIn);
+  const eastOut = new THREE.Mesh(new THREE.PlaneGeometry(C.z1 - C.z0, eastH), mats.wain);
+  eastOut.position.set(C.x1 + 0.005, eastH / 2, (C.z0 + C.z1) / 2); eastOut.rotation.y = Math.PI / 2; house.add(eastOut);
+  // the sloping ceiling
+  const ceil = new THREE.BufferGeometry();
+  ceil.setAttribute('position', new THREE.Float32BufferAttribute([C.x0, y0, C.z0, C.x1, y1, C.z0, C.x1, y1, C.z1, C.x0, y0, C.z0, C.x1, y1, C.z1, C.x0, y0, C.z1], 3));
+  ceil.computeVertexNormals();
+  house.add(new THREE.Mesh(ceil, lit({ color: 0x2a1c12, side: THREE.DoubleSide })));
+  // junk: a shelf, a bucket, a broom
+  const shelfWood = lit({ color: 0x2e2016 });
+  box(house, 0.5, 0.03, 0.28, C.x0 + 0.45, 1.25, C.z1 - 0.16, shelfWood);
+  for (let k = 0; k < 3; k++) box(house, 0.11, 0.15, 0.11, C.x0 + 0.28 + k * 0.15, 1.34, C.z1 - 0.16, lit({ color: [0x4a3a28, 0x3a3a36, 0x5a2a18][k] }));
+  cyl(house, 0.13, 0.28, C.x0 + 0.35, 0.14, C.z1 - 0.25, mats.iron, 14, 0.11);
+  const broom = box(house, 0.03, 1.3, 0.03, C.x0 + 0.85, 0.65, C.z1 - 0.1, shelfWood); broom.rotation.z = 0.2;
+}
+
+// The bed: frame, mattress, a pillow and a rumpled blanket.
+function buildBed(house) {
+  const B = BED, y = UP.y, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, w = B.x1 - B.x0, l = B.z1 - B.z0;
+  const g = new THREE.Group(); house.add(g);
+  const frameMat = lit({ color: 0x2a1a10 });
+  box(g, w, 0.25, l, cx, y + 0.2, cz, frameMat);
+  box(g, w + 0.04, 0.85, 0.06, cx, y + 0.425, B.z0 + 0.03, frameMat);            // headboard
+  box(g, w + 0.04, 0.45, 0.06, cx, y + 0.225, B.z1 - 0.03, frameMat);            // footboard
+  box(g, w - 0.06, 0.16, l - 0.14, cx, y + 0.4, cz, lit({ color: 0xc8bca0 }));    // mattress
+  box(g, w - 0.3, 0.1, 0.32, cx, y + 0.53, B.z0 + 0.26, lit({ color: 0xe0d8c8 })); // pillow
+  const blanket = box(g, w - 0.02, 0.05, l * 0.62, cx, y + 0.5, cz + l * 0.16, lit({ color: 0x3a3a52 }));
+  blanket.rotation.z = 0.02;
+  box(g, w * 0.5, 0.06, 0.2, cx + 0.1, y + 0.53, cz - 0.05, lit({ color: 0x3a3a52 })).rotation.y = 0.3;
+  return g;
+}
 function doorFrame(parent, x, y, z, ry, w, h) {
   const g = new THREE.Group();
   g.position.set(x, y, z); g.rotation.y = ry;

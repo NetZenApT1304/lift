@@ -1,11 +1,11 @@
 // Night one: Ledger day 1,797, 20:00 to 06:00.
-// Find tonight's code in the records engine, dial it at the relay upstairs, and keep the
-// Burned out of the house until dawn. Die, or reach dawn without the code, and the night
-// begins again; the records you've read stay read.
+// Find tonight's code in the records engine, key it into the relay monitor beside it, keep
+// the Burned out of the house, then go up to bed: the night ends when you sleep. Die, or
+// let dawn come before you're asleep, and the night begins again; records you've read stay read.
 import * as THREE from 'three';
 import { lit, makeScreen, box, cyl, label } from './util.js';
 import { register, makeCarry, makeSnap, makeHinge } from './interact.js';
-import { mats, surfaces, block, gates, YARD_DOOR, HALL, UP, KEY, CLOSET, CLOSET_DOOR } from './house.js';
+import { mats, surfaces, block, gates, YARD_DOOR, HALL, KEY, CLOSET, CLOSET_DOOR } from './house.js';
 import { buildEngine } from './engine.js';
 import { buildRelay } from './relay.js';
 import { makeBurned, DOOR_POINT } from './burned.js';
@@ -17,9 +17,9 @@ export const NIGHT_LENGTH = 480;          // seconds of play from 20:00 to 06:00
 const OIL = 300;                          // seconds of light in a full lantern
 const TOP = 0.78;                         // desk height
 
-export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onRelay, setLights }) {
+export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn, onRelay, onSleep, notice, setLights }) {
   const S = {
-    time: 0, relayed: false, dead: false, over: false, attempts: 1,
+    time: 0, relayed: false, slept: false, dead: false, over: false, attempts: 1,
     found: new Set(),                     // records read: these survive a restart
     status: 'QUIET', faults: 0,
     power: true, keys: 0, nextCut: 0, outages: 0,
@@ -46,45 +46,26 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
     onKey: () => { burned.noise(0.6); keyPressed(); },
   });
 
-  // ---- the Ledger's terminal: tonight's order, the hour, the yard door ----
-  const term = new THREE.Group();
-  term.position.set(0.6, TOP, -0.05); term.rotation.y = -0.35;
-  desk.add(term);
-  const termBody = lit({ color: 0x2a2620 });
-  box(term, 0.36, 0.3, 0.26, 0, 0.17, -0.06, termBody);
-  const tscr = makeScreen(0.3, 0.22, 600, 440);
-  tscr.mesh.position.set(0, 0.18, 0.071);
-  term.add(tscr.mesh);
-  const badge = label(0.2, 0.04, 512, (c, w, h) => {
-    c.fillStyle = '#9a7a3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a1c08'; c.font = 'bold 72px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LEDGER  VII', w / 2, h / 2 + 4);
-  }, { basic: false });
-  badge.position.set(0, 0.035, 0.072); term.add(badge);
+  // ---- the relay monitor: the second screen, with tonight's order, the hour and the yard door ----
   const orderRec = RECORDS.find((r) => r.id === 'ORD-1797');
+  const relay = buildRelay({
+    parent: desk, x: 0.6, y: TOP, z: 0.04, ry: -0.3, mats,
+    orderLines: ['ORDERS HELD PENDING AUTHORISATION.', 'CODE: THE ACCOUNT NUMBER OF THE', 'FOREMAN OF WORKS CREW 7. BEFORE DAWN.'],
+    info: () => ({ clock: clockText(), status: S.status, flash: Math.floor(S.time * 2) % 2 === 1 }),
+    check: (code) => code === NIGHT1_CODE,
+    onKey: () => { burned.noise(0.6); keyPressed(); },
+    onFault: (n, code) => { S.faults++; speak?.(n >= 3 ? 'The line is locked. The irregularity is recorded.' : `Authorisation ${code.split('').join(' ')} refused.`); },
+    onSent: () => {
+      S.relayed = true;
+      speak?.('Thank you, Wren Callow. Get some sleep.');
+      onRelay?.(S);
+    },
+  });
   register({
-    obj: term, hint: 'Ledger terminal: tonight’s order', clickMeshes: [tscr.mesh, badge],
+    obj: relay.group, hint: 'Relay monitor: tonight’s order', clickMeshes: [relay.screen, relay.badge],
     read: () => ({ pages: [{ heading: 'Ledger VII · day 1,797', typed: true, body: orderRec.body }] }),
   });
-  let termKey = '';
-  function drawTerm() {
-    const c = tscr.ctx, w = 600, h = 440;
-    if (!S.power) { c.fillStyle = '#040302'; c.fillRect(0, 0, w, h); tscr.refresh(); return; }
-    c.fillStyle = '#120a04'; c.fillRect(0, 0, w, h);
-    c.textAlign = 'left'; c.fillStyle = '#ffb040'; c.font = 'bold 24px "Courier New", monospace';
-    c.fillText('LEDGER VII · RELAY HOUSE 9', 24, 40);
-    c.fillText(`DAY 1,797 · ${clockText()}`, 24, 74);
-    c.fillStyle = '#6a4418'; c.fillRect(24, 88, w - 48, 3);
-    c.font = '21px "Courier New", monospace'; c.fillStyle = '#ffc060';
-    const lines = S.relayed
-      ? ['ORDERS RELEASED TO THE WORKS.', '', 'THE LEDGER THANKS YOU,', 'WREN CALLOW.']
-      : ['ORDERS HELD PENDING AUTHORISATION.', '', 'CODE: THE ACCOUNT NUMBER OF', 'THE FOREMAN OF WORKS CREW 7.', '', 'DIAL IT AT THE RELAY TERMINAL,', 'HEADFRAME ROOM, BEFORE DAWN.'];
-    lines.forEach((l, i) => c.fillText(l, 24, 124 + i * 27));
-    const alarm = S.status !== 'QUIET';
-    c.fillStyle = alarm ? (Math.floor(S.time * 2) % 2 ? '#ff5a30' : '#a02a10') : '#c88a30';
-    c.font = `bold ${alarm ? 22 : 20}px "Courier New", monospace`;
-    c.fillText(`YARD DOOR: ${S.status}`, 24, h - 26);
-    for (let yy = 0; yy < h; yy += 4) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, yy, w, 2); }
-    tscr.refresh();
-  }
+  const drawTerm = () => relay.draw();
   function clockText() {
     const m = 20 * 60 + Math.floor(S.time * 600 / NIGHT_LENGTH), hh = Math.floor(m / 60) % 24, mm = m % 60;
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -92,7 +73,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
 
   // ---- the last operator's note ----
   const notePages = [
-    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on its terminal. The answer is always somewhere in the records engine. When you have it, take it upstairs to the relay in the headframe room and dial it. The crew below don’t eat until you do.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet at the far end of the hall, by the yard door. Take the lantern: you won’t see your hand in there.' },
+    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on the relay monitor, the second screen on the desk. The answer is always somewhere in the records engine. When you have it, key it into the relay and send it. The crew below don’t eat until you do. Then go up to bed: the Ledger wants its operator fit, and it counts the hours you sleep.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet under the stairs. Take the lantern: you won’t see your hand in there.' },
     { heading: 'After dark', body: 'They come to the yard door. You’ll hear them scratching first, and the Ledger will tell you.\n\nKeep the bar across the door. They’ll work at it; if it starts to lift, take it off and drop it home again.\n\nThey won’t stand near a light. Hang the lantern on the hook by the hall window when they come and they’ll go. The oil won’t last all night, so put it out when they’re gone.\n\nIf one gets in, hold the light up to it.', sign: '— H. Orrin' },
   ];
   const note = makeScreen(0.17, 0.22, 300, 390, { basic: false });
@@ -200,41 +181,26 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   function setPry(p) { if (barIt.placed) { bar.position.y = p * 0.08 + (p > 0 ? (Math.random() - 0.5) * 0.006 : 0); bar.rotation.z = p * 0.05; } }
 
   // ======================================================================
-  // The relay upstairs, on the headframe room's east wall
+  // The utility closet under the stairs, and the breaker box inside it
   // ======================================================================
-  const relay = buildRelay({
-    parent: root, x: UP.x1 - 0.01, y: UP.y, z: 0.9, ry: -Math.PI / 2, mats,
-    check: (code) => code === NIGHT1_CODE,
-    onFault: (n, code) => { S.faults++; speak?.(n >= 3 ? 'The line is locked. The irregularity is recorded.' : `Authorisation ${code.split('').join(' ')} refused.`); },
-    onSent: () => {
-      S.relayed = true;
-      speak?.('Thank you, Wren Callow.');
-      onRelay?.(S);
-    },
-  });
-  block(UP.x1 - 0.32, 0.55, UP.x1, 1.25, 2.5, 3.5);
-
-  // ======================================================================
-  // The utility closet off the west end of the hall, and the breaker box inside it
-  // ======================================================================
-  // the closet door: hinged on its north side, swings into the closet
-  const cdW = CLOSET_DOOR.z1 - CLOSET_DOOR.z0;
+  // the closet door: hinged at its west edge, swings out into the hall
+  const cdW = CLOSET_DOOR.x1 - CLOSET_DOOR.x0;
   const cPivot = new THREE.Group();
-  cPivot.position.set(HALL.x0 + 0.03, 0, CLOSET_DOOR.z0);
+  cPivot.position.set(CLOSET_DOOR.x0, 0, CLOSET.z0 - 0.03);
   root.add(cPivot);
-  const cSlab = box(cPivot, 0.04, 2.02, cdW - 0.02, 0, 1.01, cdW / 2, doorWood);
+  const cSlab = box(cPivot, cdW - 0.02, CLOSET_DOOR.h - 0.02, 0.04, cdW / 2, CLOSET_DOOR.h / 2, 0, doorWood);
   const cKnob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), mats.brass);
-  cKnob.position.set(0.04, 1.0, cdW - 0.12); cPivot.add(cKnob);
+  cKnob.position.set(cdW - 0.1, 0.95, -0.04); cPivot.add(cKnob);
   const cSign = label(0.3, 0.08, 256, (c, w, h) => { c.fillStyle = '#c8b890'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1410'; c.font = 'bold 30px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('UTILITY', w / 2, h / 2 + 2); }, { basic: false });
-  cSign.position.set(0.021, 1.6, cdW / 2); cSign.rotation.y = Math.PI / 2; cPivot.add(cSign);
-  const closetIt = makeHinge({ pivot: cPivot, open: -1.6, closedDir: new THREE.Vector3(0, 0, 1), handle: cKnob, hint: 'Utility closet door' });
+  cSign.position.set(cdW / 2, 1.55, -0.021); cSign.rotation.y = Math.PI; cPivot.add(cSign);
+  const closetIt = makeHinge({ pivot: cPivot, open: 1.6, closedDir: new THREE.Vector3(1, 0, 0), handle: cKnob, hint: 'Utility closet door' });
   closetIt.clickMeshes = [cKnob, cSlab, cSign];
   register(closetIt);
-  gates.push({ x0: -2.9, z0: CLOSET_DOOR.z0, x1: -2.1, z1: CLOSET_DOOR.z1, closed: () => Math.abs(closetIt.angle) < 0.9 });
+  gates.push({ x0: CLOSET_DOOR.x0, z0: 3.4, x1: CLOSET_DOOR.x1, z1: 3.9, closed: () => Math.abs(closetIt.angle) < 0.9 });
 
   // the breaker box on the closet's west wall, behind its own cover
   const brk = new THREE.Group();
-  brk.position.set(CLOSET.x0 + 0.01, 0, (CLOSET.z0 + CLOSET.z1) / 2 + 0.05); brk.rotation.y = Math.PI / 2;
+  brk.position.set(CLOSET.x1 - 0.01, 0, (CLOSET.z0 + CLOSET.z1) / 2); brk.rotation.y = -Math.PI / 2;
   root.add(brk);
   const greyMat = lit({ color: 0x3a3a36 });
   const BW = 0.42, BH = 0.56, BD = 0.13, BY = 1.35;
@@ -280,7 +246,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
     unpress() {},
   });
   function applyPower() {
-    engine.setPower(S.power); relay.setPower(S.power); setLever(S.power); setLights?.(S.power); drawTerm();
+    engine.setPower(S.power); relay.setPower(S.power); setLever(S.power); setLights?.(S.power);
   }
   function cutPower() {
     if (!S.power) return;
@@ -324,10 +290,26 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
       burstDoor: () => { noise(300, 0.4, 0.6, 1); sfx.clunk(); doorIt.target = 1.55; },
       status: (s) => { if (s !== S.status) { S.status = s; drawTerm(); } },
       onCatch: () => die(),
-      openCloset: () => { if (Math.abs(closetIt.angle) < 1.2 && closetIt.target === null) { noise(300, 0.3, 0.5, 1); closetIt.target = -1.6; } },
+      openCloset: () => { if (Math.abs(closetIt.angle) < 1.2 && closetIt.target === null) { noise(300, 0.3, 0.5, 1); closetIt.target = 1.6; } },
     },
   });
   void _pp; void DOOR_POINT; void KEY; void cyl;
+
+  // ======================================================================
+  // The bed upstairs: the night ends when you sleep
+  // ======================================================================
+  const bedMeshes = []; bed.traverse((o) => { if (o.isMesh) bedMeshes.push(o); });
+  const bedIt = register({
+    obj: bed, clickMeshes: bedMeshes,
+    get hint() { return S.relayed ? 'Bed: go to sleep' : 'Bed (the orders are still held)'; },
+    click() {
+      if (S.dead || S.over) return;
+      if (!S.relayed) { sfx.buzz(); notice?.('You can’t sleep. The orders are still held.'); return; }
+      S.slept = true; S.over = true;
+      noise(500, 1.2, 0.08, 0.6);
+      onSleep?.(S);
+    },
+  });
 
   // ======================================================================
   // Dying, dawn and starting again
@@ -338,7 +320,7 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
     onDeath?.(S);
   }
   function reset() {
-    S.time = 0; S.relayed = false; S.dead = false; S.over = false; S.status = 'QUIET'; S.faults = 0; S.doorWasOpen = false;
+    S.time = 0; S.relayed = false; S.slept = false; S.dead = false; S.over = false; S.status = 'QUIET'; S.faults = 0; S.doorWasOpen = false;
     S.attempts++;
     S.power = true; S.keys = 0; S.outages = 0; S.nextCut = 18 + Math.random() * 12;
     // put everything back where the night started
@@ -362,11 +344,10 @@ export function buildNight1({ scene, camera, player, speak, onDeath, onDawn, onR
   let termT = 0;
   return {
     S, parts: { engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
-    toggleLantern, lanternPos, reset, cutPower, restorePower, breakerIt, closetIt, coverIt,
+    toggleLantern, lanternPos, reset, cutPower, restorePower, breakerIt, closetIt, coverIt, bedIt,
     update(dt, t) {
       if (S.dead || S.over) return;
-      // the clock runs faster once the orders are away: just hold on till dawn
-      S.time += dt * (S.relayed ? 4 : 1);
+      S.time += dt;
       if (S.time >= NIGHT_LENGTH) { S.over = true; onDawn?.(S); return; }
       burned.update(dt);
       engine.update(dt);

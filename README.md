@@ -2,7 +2,7 @@
 
 A VR horror game for Meta Quest, playable in the browser with WebXR. It's a prequel to **Scrap Ledger**.
 
-Calder is foreclosing on itself. You are **Wren Callow**, the night operator of the Lift Head relay house at the top of the Works shaft. Every night the Ledger holds the crew's orders until you find an authorisation code somewhere in the station's records. You dial the code at the relay terminal upstairs.
+Calder is foreclosing on itself. You are **Wren Callow**, the night operator of the Lift Head relay house at the top of the Works shaft. Every night the Ledger holds the crew's orders until you find an authorisation code somewhere in the station's records. You send the code from the relay monitor beside the records engine, then go up to bed. The night only ends when you sleep.
 
 Outside are the Burned, survivors of the Long Burn whose marks were burned away. Without marks they can't show an account at any gate, so they take other people's. They come to the yard door after dark. They won't go near a light.
 
@@ -12,30 +12,33 @@ The full design is in the *Eight Nights in Calder — Concept* doc. It covers ei
 
 A night runs from 20:00 to 06:00, about eight minutes of play.
 
-- **Find the code.** The Ledger terminal on the desk gives tonight's rule: *the account number of the foreman of Works crew 7*.
+- **Find the code.** The desk under the key room window has two monitors. The second one, the **relay monitor**, gives tonight's rule: *the account number of the foreman of Works crew 7*.
   - Search the **records engine** for shift logs, indenture files, statements and notices.
   - Some records are traps: an old acting foreman, and another Hask with a similar number.
-- **Dial it upstairs.** Take the stairs to the headframe room and dial the five figures on the relay terminal.
+- **Send it.** Key the five figures into the relay monitor's keypad and press SEND.
   - Three wrong codes lock the line for a minute.
-  - When the code is right, the crew answer down the telegraph and the Ledger thanks you. The clock then runs faster until dawn.
+  - When the code is right, the crew answer down the telegraph and the Ledger thanks you.
+- **Go to sleep.** The night ends when you lie down in the bed in the **bedroom upstairs**.
+  - You can't sleep until the code is sent.
+  - The Burned keep coming until you're asleep, and they'll follow you up the stairs.
 - **Keep the house.**
-  - **They come to the window first.** The Burned scratch, knock and whisper at the yard door. You can see them behind the hall's frosted glass, and the Ledger terminal shows the yard door's status.
+  - **They come to the window first.** The Burned scratch, knock and whisper at the yard door. You can see them behind the hall's frosted glass, and the relay monitor shows the yard door's status.
   - **Light sends them away.** Light the **lantern** and hang it on the hook by the hall window and they leave. The lantern has about five minutes of oil, so put it out between visits.
   - **The bar holds for a while.** If there's no light, they prise at the **drop bar** across the door. Lift it out and drop it back in its brackets to reset their progress. Leave the bar off and the door opens in seconds.
   - **Inside, it hunts you.** If one gets in, it walks the house towards you, upstairs too. Hold the lit lantern up to it and it flees. If it reaches you, it takes your skin.
   - **Every key is loud.** Each keystroke on the records engine brings the next visit sooner.
-  - **The power trips.** Work the records engine hard enough and the house circuit trips, up to twice a night. The engine, the Ledger terminal and the relay go dark, and the house lights drop to almost nothing. The visit timer also jumps forward.
-    - The breaker box is in the **utility closet** at the west end of the hall, beside the yard door.
+  - **The power trips.** Work the records engine hard enough and the house circuit trips, up to twice a night. Both monitors go dark (so you also lose the door warning), and the house lights drop to almost nothing. The visit timer also jumps forward.
+    - The breaker box is in the **utility closet under the stairs**.
     - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
     - You can't see the breaker without the lit lantern.
-- **Dying restarts the night**, and so does reaching dawn without sending the code. The records you've read stay marked as read.
+- **Dying restarts the night**, and so does reaching dawn before you're asleep, whether or not the code went. The records you've read stay marked as read.
 
 ## Controls
 
 **Quest (WebXR)**
 
 - **Grip (squeeze):** grab what your hand is touching, such as the lantern, the bar or the door. A small dot on your hand lights when something is in reach.
-- **Trigger:** press what you touch, such as engine keys or dial holes. Point at something and pull the trigger to read it, use it, or pick a line on the engine screen.
+- **Trigger:** press what you touch, such as engine or relay keys. Point at something and pull the trigger to read it, use it, or pick a line on the engine screen.
 - **Trigger while holding the lantern:** light it or put it out.
 - **Left stick:** walk. **Right stick:** snap turn.
 
@@ -45,6 +48,7 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
 - **Click:** use or read something, or pick up something you can carry. When you're carrying something, click where it goes or press **Q** to put it down.
 - **Click the records engine:** type with your real keyboard. The arrows pick a record, Enter opens it, Backspace rubs out or goes back, and Esc stops typing.
 - **F:** light or put out the lantern, when you're holding it or near it.
+- **Click the relay keypad** to key the code, and **click the bed** to sleep.
 
 ## Running it
 
@@ -58,11 +62,11 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 | File | What it does |
 | --- | --- |
 | `src/main.js` | Renderer, VR hands and desktop controls, walking (including stairs), typing focus, cards, death fade, main loop |
-| `src/house.js` | The relay house: key room, hall and stairs, utility closet, headframe room over the shaft; where you can stand and where things rest |
-| `src/night1.js` | Night one: desk, Ledger terminal, operator's note, lantern and oil, yard door and drop bar, closet and breaker box, power cuts, clock, dawn and restart |
+| `src/house.js` | The relay house: key room, hall and stairs, utility closet under the stairs, bedroom upstairs; where you can stand and where things rest |
+| `src/night1.js` | Night one: desk, operator's note, lantern and oil, yard door and drop bar, closet door and breaker box, power cuts, the bed, clock, dawn and restart |
 | `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
 | `src/records.js` | The station's records and the search rule; night one's code |
-| `src/relay.js` | The relay terminal: rotary dial, five-figure window, faults and lockout |
+| `src/relay.js` | The relay monitor: tonight's order, the hour, the yard door, a keypad, faults and lockout |
 | `src/burned.js` | The Burned: the figure, visits at the door, prising the bar, hunting through the house, fleeing light |
 | `src/city.js` | Calder through the window: layered skyline, fire glow, smoke, embers |
 | `src/interact.js` | Interactions: carry, snap points, drawers, hinged doors, pressables, ray picking |
@@ -76,11 +80,11 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 
 - Night one has been tested end to end in headless Chromium with desktop controls. The test covered:
   - searching and reading records
-  - climbing the stairs
+  - climbing the stairs to the bedroom
   - a wrong code, then the right code
   - a visit driven off by the lantern
   - a forced door, being caught, and the restart
   - a power cut, and resetting the breaker by lantern light
-  - dawn
+  - sleeping to end the night, being refused sleep before the code is sent, and dawn arriving before sleep
 - It has not been tested on a headset yet.
 - Nights two to eight are not built.

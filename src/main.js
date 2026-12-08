@@ -53,11 +53,11 @@ backFill.position.set(0.6, 2.5, 0.9);
 scene.add(backFill);
 
 initInteract(scene);
-const { yardGlow, frosted } = buildHouse(scene);
+const { yardGlow, frosted, bed, candle } = buildHouse(scene);
 frosted.material.opacity = 0.6;
 // a little fire spill through the hall's frosted glass, and grey sky upstairs
 const upFill = new THREE.PointLight(0x8090b0, 0.5, 5, 1.5);
-upFill.position.set(4.6, 5.2, -1.4);
+upFill.position.set(4.6, 5.0, -0.6);
 scene.add(upFill);
 const hallFill = new THREE.PointLight(0xff7a40, 0.5, 5.5, 1.4);
 hallFill.position.set(0.1, 1.7, 4.0);
@@ -118,9 +118,9 @@ function introCard() {
   showCard([
     ['NIGHT ONE', 'title'],
     ['Eight Nights in Calder · Ledger day 1,797 · 20:00'],
-    ['Find tonight’s code in the records engine and dial it at the relay upstairs before dawn. Keep the yard door barred. The Burned won’t go near a light.'],
+    ['Find tonight’s code in the records engine and send it from the relay monitor beside it. Keep the yard door barred: the Burned won’t go near a light. Then go up to bed before dawn.'],
     ['', 'small'],
-    [renderer.xr.isPresenting ? 'Squeeze to grab · trigger to press or read · trigger while holding the lantern to light it · left stick to walk' : 'Click to use · click the engine to type (Esc to stop) · F lights the lantern · WASD to walk · drag to look', 'small'],
+    [renderer.xr.isPresenting ? 'Squeeze to grab · trigger to press or read · trigger while holding the lantern to light it · left stick to walk' : 'Click to use · click the engine to type (Esc to stop) · click the relay keys to send · F lights the lantern · WASD to walk · drag to look', 'small'],
   ], 10);
 }
 
@@ -148,7 +148,8 @@ function restartNight(lines) {
 }
 let powerOn = true;
 const night = buildNight1({
-  scene, camera, player, speak,
+  scene, camera, player, bed, speak,
+  notice: (text) => showCard([[text]], 3),
   setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.6 : 0.1; backFill.visible = on; upFill.visible = on; },
   onDeath: () => {
     // something grabs you from behind; the screen goes black
@@ -159,24 +160,31 @@ const night = buildNight1({
       ['Night one begins again. What you found stays found.', 'small'],
     ]));
   },
-  onDawn: (S) => {
-    if (S.relayed) {
+  onSleep: (S) => {
+    // lie down: the screen fades, and the night is done
+    fadeOut(() => {
       finished = true;
       showCard([
         ['NIGHT ONE SURVIVED', 'title'],
-        ['Dawn, Ledger day 1,798. The Works got their orders. Crew 7 signed off: all well below.'],
+        ['You slept. Dawn, Ledger day 1,798. The Works got their orders. Crew 7 signed off: all well below.'],
         [`Records read: ${S.found.size} of 15   ·   Wrong codes: ${S.faults}   ·   Attempts: ${S.attempts}`],
         ['Night two is not built yet. Reload the page to play again.', 'small'],
       ]);
-    } else {
-      fadeOut(() => restartNight([
-        ['DAWN', 'title'],
-        ['The orders never went down the line. The Ledger has recorded the failure.'],
-        ['Night one begins again. What you found stays found.', 'small'],
-      ]));
-    }
+      fade = { t: 1, dir: -1, then: null };
+    });
   },
-  onRelay: () => showCard([['ORDERS RELEASED', 'title'], ['Crew 7 answered: all well below. Hold the house until dawn.']], 6),
+  onDawn: (S) => {
+    fadeOut(() => restartNight(S.relayed ? [
+      ['DAWN', 'title'],
+      ['You never went to bed. The Ledger has marked its operator unfit.'],
+      ['Night one begins again. What you found stays found.', 'small'],
+    ] : [
+      ['DAWN', 'title'],
+      ['The orders never went down the line. The Ledger has recorded the failure.'],
+      ['Night one begins again. What you found stays found.', 'small'],
+    ]));
+  },
+  onRelay: () => showCard([['ORDERS RELEASED', 'title'], ['Crew 7 answered: all well below. Now go upstairs and sleep before dawn.']], 6),
 });
 
 // ---------------------------------------------------------------------
@@ -465,6 +473,7 @@ renderer.setAnimationLoop(() => {
   city.update(dt, t);
   windowFill.intensity = 1.1 + Math.sin(t * 2.1) * 0.15 + Math.sin(t * 5.3) * 0.08;
   yardGlow.intensity = 0.5 + Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.1) * 0.06;
+  candle.intensity = 0.85 + Math.sin(t * 9) * 0.06 + Math.sin(t * 23) * 0.04;
   hallFill.intensity = powerOn ? 0.45 + Math.sin(t * 1.7) * 0.1 + Math.sin(t * 4.1) * 0.05 : 0.04;
   if (cardTimer > 0 && (cardTimer -= dt) <= 0 && !finished) card.mesh.visible = false;
   if (fade.dir) {

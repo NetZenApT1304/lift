@@ -20,11 +20,11 @@ const NODES = [
   [5.6, 4.1],    // 6 top of the stairs
   [6.0, 3.0],    // 7 landing
   [6.0, 1.8],    // 8 headframe room doorway
-  [5.0, 0.8],    // 9 headframe room
-  [-2.2, 3.15],  // 10 outside the utility closet
-  [-3.1, 3.15],  // 11 in the utility closet
+  [5.0, 0.8],    // 9 bedroom
+  [4.8, 3.15],   // 10 outside the utility closet, under the stairs
+  [4.7, 4.1],    // 11 in the utility closet
 ];
-const EDGES = [[0, 1], [1, 2], [1, 3], [2, 3], [2, 5], [3, 4], [5, 6], [6, 7], [7, 8], [8, 9], [1, 10], [2, 10], [10, 11]];
+const EDGES = [[0, 1], [1, 2], [1, 3], [2, 3], [2, 5], [3, 4], [5, 6], [6, 7], [7, 8], [8, 9], [2, 10], [10, 11]];
 const NEXT = NODES.map(() => []);
 for (const [a, b] of EDGES) { NEXT[a].push(b); NEXT[b].push(a); }
 function path(from, to) {
@@ -35,9 +35,9 @@ function path(from, to) {
 }
 // the node for the part of the house a point is in
 export function regionNode(x, y, z) {
+  if (x > 3.75 && x < 5.5 && z > 3.6 && y < 0.25) return 11;     // in the closet under the stairs
   if (y > 2.4) return z < 2 ? 9 : (x > 5.45 ? 7 : 6);
   if (x > 1.5 && z > 3.6 && y > 0.25) return x > 3.5 ? 6 : 5;
-  if (x < -2.45 && z > 2) return 11;
   if (z < 2) return 4;
   if (z > 4.6) return 0;
   return 2;
