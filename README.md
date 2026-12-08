@@ -32,6 +32,7 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
     - The breaker box is in the **utility closet under the stairs**.
     - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
     - You can't see the breaker without the lit lantern.
+- **The Burned.** Starved to the bone, their skin gone ash-grey, bruised and veined, with a few burns still smouldering. They've torn their own chests and bellies open to the ribs and guts. The eyes are huge, bloodshot and never close; the lips are gone, leaving a wide grimace of long teeth. Long lank hair, fingers too long with the tips torn away, and one forearm wearing a stolen patch of someone's skin with their marks on it. They twitch, breathe fast and shallow, and their fingers never stop moving.
 - **Something is always watching.**
   - **The Ledger's eyes.** Brass cameras with red lenses on wall brackets, high in the key room (above the window, facing the desk), the hall, the landing and the bedroom. They turn to follow you while you're in the room and sweep when you're not, with a small servo whine. When the power cuts out they go dark.
   - **The Commissioner.** A portrait in the hall whose eyes follow you.
@@ -76,7 +77,8 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 | `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
 | `src/records.js` | The station's records and the search rule; night one's code |
 | `src/relay.js` | The relay monitor: tonight's order, the hour, the yard door, a keypad, faults and lockout |
-| `src/burned.js` | The Burned: the figure, visits at the door, prising the bar, hunting through the house, fleeing light, ash footprints |
+| `src/figure.js` | What the Burned look like: starved grey bodies torn open to the ribs, staring lidless eyes, a lipless grimace, long fingers with torn tips, smouldering cracks, embers and smoke; animated and merged into few draw calls |
+| `src/burned.js` | The Burned: visits at the door, prising the bar, hunting through the house, fleeing light, ash footprints |
 | `src/dressing.js` | Set dressing for every room: decals, furniture, clutter, readable notices and tally marks, handprints on the window |
 | `src/watchers.js` | Things that watch you: the Ledger's cameras, the portrait, faces at the windows, eyes in the dark, house sounds and events |
 | `src/city.js` | Calder through the window: layered skyline, fire glow, smoke, embers |

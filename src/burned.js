@@ -6,6 +6,7 @@ import { lit, box, cyl } from './util.js';
 import { noise, tone } from './audio.js';
 import { standAt } from './house.js';
 import { decalTextures } from './dressing.js';
+import { buildFigure } from './figure.js';
 
 // ---------------------------------------------------------------------
 // Where they walk inside: a few points joined up, and how to tell which part of
@@ -47,70 +48,7 @@ export function regionNode(x, y, z) {
 // ---------------------------------------------------------------------
 // The figure
 // ---------------------------------------------------------------------
-export function buildFigure() {
-  const g = new THREE.Group();
-  const char = lit({ color: 0x1c130e });
-  const raw = lit({ color: 0x3a1a12 });
-  const ember = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
-  const skin = lit({ color: 0xc89a7a });
-  const body = new THREE.Group(); g.add(body);
-  box(body, 0.34, 0.2, 0.2, 0, 0.84, 0, char);                    // hips
-  const torso = box(body, 0.38, 0.56, 0.22, 0, 1.18, 0.02, char);
-  torso.rotation.x = 0.25;                                          // hunched
-  box(body, 0.2, 0.3, 0.02, -0.06, 1.16, 0.14, raw).rotation.x = 0.25;
-  const head = new THREE.Group(); head.position.set(0, 1.5, 0.14); body.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), char); skull.scale.set(1, 1.15, 1.05); head.add(skull);
-  const jaw = box(head, 0.12, 0.05, 0.1, 0, -0.1, 0.03, raw);
-  for (const ex of [-0.04, 0.04]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0e8d0, fog: false })); e.position.set(ex, 0.01, 0.1); head.add(e); }
-  // arms: long, reaching
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(0.23 * s, 1.38, 0.08); body.add(sh);
-    cyl(sh, 0.045, 0.34, 0, -0.17, 0, char, 8, 0.04);
-    const el = new THREE.Group(); el.position.y = -0.34; sh.add(el);
-    cyl(el, 0.04, 0.32, 0, -0.16, 0, s < 0 ? skin : char, 8, 0.032);   // the left forearm wears someone's marks
-    for (let k = 0; k < 4; k++) box(el, 0.008, 0.08, 0.008, (k - 1.5) * 0.014, -0.36, 0.01, char);
-    sh.rotation.x = -0.3; el.rotation.x = -0.18;
-    arms.push({ sh, el, s });
-  }
-  // legs
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const hp = new THREE.Group(); hp.position.set(0.1 * s, 0.78, 0); body.add(hp);
-    cyl(hp, 0.06, 0.42, 0, -0.21, 0, char, 8, 0.05);
-    const kn = new THREE.Group(); kn.position.y = -0.42; hp.add(kn);
-    cyl(kn, 0.05, 0.38, 0, -0.19, 0, char, 8, 0.04);
-    legs.push({ hp, kn, s });
-  }
-  // embers still glowing in the cracks
-  for (let k = 0; k < 14; k++) {
-    const e = box(body, 0.012, 0.03 + Math.random() * 0.05, 0.012, (Math.random() - 0.5) * 0.34, 0.75 + Math.random() * 0.75, 0.11 + Math.random() * 0.02, ember);
-    e.rotation.z = Math.random() * 3;
-  }
-  let phase = 0;
-  // How far the arms reach forward, 0 (hanging) to 1 (grasping at you). Kept low near
-  // walls and glass so the hands don't pass through them; raised only to grab.
-  let r = 0.2;
-  const F = {
-    group: g, head, jaw, reach: 0.2,
-    setReach(v) { F.reach = v; r = v; },
-    // walking (speed in m/s) or standing and twitching
-    animate(dt, speed) {
-      r += (F.reach - r) * Math.min(1, dt * 4);
-      phase += dt * (speed > 0.05 ? 5.5 : 1.2);
-      const sw = speed > 0.05 ? Math.sin(phase) : 0;
-      for (const l of legs) { l.hp.rotation.x = sw * 0.5 * l.s; l.kn.rotation.x = Math.max(0, -sw * l.s) * 0.8; }
-      for (const a of arms) {
-        a.sh.rotation.x = -0.12 - 0.85 * r - sw * (0.1 + 0.15 * r) * a.s + Math.sin(phase * 0.7 + a.s) * 0.06;
-        a.el.rotation.x = -0.12 - 0.3 * r;
-      }
-      body.position.y = Math.abs(sw) * 0.03;
-      head.rotation.z = Math.sin(phase * 0.37) * 0.15 + (Math.random() < 0.01 ? (Math.random() - 0.5) * 0.6 : 0);
-      jaw.position.y = -0.1 - Math.max(0, Math.sin(phase * 0.5)) * 0.02;
-    },
-  };
-  return F;
-}
+export { buildFigure };
 
 // ---------------------------------------------------------------------
 // The visits

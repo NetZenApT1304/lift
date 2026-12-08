@@ -156,22 +156,20 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   //  · his charred body smoulders, so his outline reads against the night
   //  · his eyes burn, with a wide glow around them
   //  · firelight from outside falls on his face and spills onto the sill
-  watcher.group.traverse((o) => {
-    if (o.isMesh && o.material.isMeshLambertMaterial) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a1206); }
-  });
+  watcher.glow = 1.7;
   const burnTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,170,80,0.7)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
   const burnMat = new THREE.SpriteMaterial({ map: burnTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
   const burnEyes = [];
-  for (const ex of [-0.04, 0.04]) { const sp = new THREE.Sprite(burnMat); sp.scale.setScalar(0.16); sp.position.set(ex, 0.01, 0.12); sp.renderOrder = 10; watcher.head.add(sp); burnEyes.push(sp); }
+  for (const ep of watcher.eyes) { const sp = new THREE.Sprite(burnMat); sp.scale.setScalar(0.16); sp.position.copy(ep); sp.position.z += 0.01; sp.renderOrder = 10; watcher.head.add(sp); burnEyes.push(sp); }
   // the light stays in the scene at zero when he's gone (adding and removing lights
   // would make every material recompile, and the game would hitch when he appears)
   const faceLight = new THREE.PointLight(0xff8040, 0, 3.2, 1.6);
   root.add(faceLight);
   // glassZ is where the pane is; inward is the way into the house (+z or -z).
   const FACE_SPOTS = [
-    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.32), ry: 0, glassZ: -2.0, inward: 1 },
-    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.32), ry: 0, glassZ: -2.0, inward: 1 },
-    { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 4.95), ry: Math.PI, glassZ: 4.6, inward: -1 },
+    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.68), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.68), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 5.32), ry: Math.PI, glassZ: 4.6, inward: -1 },
   ];
   // How long it will stand there unwatched before it comes through the glass.
   const FACE_PATIENCE = 8;
@@ -266,7 +264,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
       if (face_.drop > 0.45) hideFace();
       return;
     }
-    watcher.animate(dt, 0); watcher.head.rotation.z = Math.sin(face_.t * 0.7) * 0.2;
+    watcher.animate(dt, 0);
     if (playerRoom() !== face_.room) { hideFace(); return; }
     if (lookCos(_a) > 0.93) face_.seen += dt;
     else { face_.ignored += dt; face_.seen = Math.max(0, face_.seen - dt * 0.5); }
