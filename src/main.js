@@ -328,13 +328,18 @@ function walk(x, y, dt) {
   if (_st.lengthSq() > 1) _st.normalize();
   _st.multiplyScalar(MOVE_SPEED * dt);
   camera.getWorldPosition(_cw);
-  const nx = _cw.x + _st.x, nz = _cw.z + _st.z, y0 = player.position.y;
-  let fy;
-  if ((fy = standAt(nx, nz, y0)) !== null) { player.position.x += _st.x; player.position.z += _st.z; }
-  else if ((fy = standAt(nx, _cw.z, y0)) !== null) player.position.x += _st.x;
-  else if ((fy = standAt(_cw.x, nz, y0)) !== null) player.position.z += _st.z;
-  if (fy !== null) player.position.y = fy;
+  // Try the way you're pushing; if that's blocked, try angles either side of it and
+  // take the first that's free, moving less the further it bends. You slide along
+  // walls and round corners and door frames instead of stopping dead on them.
+  const y0 = player.position.y, len = _st.length(), ang = Math.atan2(_st.x, _st.z);
+  for (const da of WALK_FAN) {
+    const scale = len * Math.cos(da);
+    const dx = Math.sin(ang + da) * scale, dz = Math.cos(ang + da) * scale;
+    const fy = standAt(_cw.x + dx, _cw.z + dz, y0);
+    if (fy !== null) { player.position.x += dx; player.position.z += dz; player.position.y = fy; return; }
+  }
 }
+const WALK_FAN = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.45, -1.45];
 function snapTurn(a) {
   camera.getWorldPosition(_cw);
   player.position.sub(_cw).applyAxisAngle(THREE.Object3D.DEFAULT_UP, a).add(_cw);

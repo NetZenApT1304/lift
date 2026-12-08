@@ -7,7 +7,7 @@ import { lit, canvasTexture, speckle, box, cyl, label } from './util.js';
 // Where you can stand. Floors are rectangles at a height (or a ramp for the stairs);
 // you move from one to another only if the step is small, so you can't fall off things.
 // ---------------------------------------------------------------------
-const PAD = 0.22;
+const PAD = 0.18;
 const floors = [];
 function floor(x0, z0, x1, z1, y, pads = {}) {
   const p = { x0: pads.x0 ?? PAD, x1: pads.x1 ?? PAD, z0: pads.z0 ?? PAD, z1: pads.z1 ?? PAD };
@@ -26,7 +26,7 @@ export function standAt(x, z, from = 0) {
     const y = yOf(f, x, z), d = Math.abs(y - from);
     if (d > bestD) continue;
     let hit = false;
-    for (const [a, b, c, e, lo, hi] of obstacles) if (x > a - 0.12 && x < c + 0.12 && z > b - 0.12 && z < e + 0.12 && y >= lo && y < hi) { hit = true; break; }
+    for (const [a, b, c, e, lo, hi] of obstacles) if (x > a - 0.1 && x < c + 0.1 && z > b - 0.1 && z < e + 0.1 && y >= lo && y < hi) { hit = true; break; }
     if (hit) continue;
     if (gates.some((g) => g.closed() && x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1)) continue;
     best = y; bestD = d;
@@ -62,14 +62,14 @@ const ramp = (x) => STAIRS.rise * THREE.MathUtils.clamp((x - STAIRS.x0) / (STAIR
 
 floor(KEY.x0, KEY.z0, KEY.x1, KEY.z1, 0);
 floor(HALL.x0, HALL.z0, HALL.x1, HALL.z1, 0);
-floor(KEY_DOOR.x0, 1.6, KEY_DOOR.x1, 2.4, 0, { x0: 0.12, x1: 0.12, z0: 0, z1: 0 });
+floor(KEY_DOOR.x0, 1.6, KEY_DOOR.x1, 2.4, 0, { x0: 0.08, x1: 0.08, z0: 0, z1: 0 });
 // the closet floor sits a hair above the hall's so the under-stairs block (below 5 mm) keeps
 // the hall out of it everywhere but its doorway
 floor(CLOSET.x0, CLOSET.z0, CLOSET.x1, CLOSET.z1, 0.01, { x0: 0.2, x1: 0.2, z0: 0.2, z1: 0.2 });
-floor(CLOSET_DOOR.x0, 3.25, CLOSET_DOOR.x1, 3.95, 0.01, { x0: 0.12, x1: 0.12, z0: 0, z1: 0 });
-floor(STAIRS.x0, STAIRS.z0, STAIRS.x1, STAIRS.z1, (x) => ramp(x), { x0: 0, x1: 0 });
+floor(CLOSET_DOOR.x0, 3.25, CLOSET_DOOR.x1, 3.95, 0.01, { x0: 0.08, x1: 0.08, z0: 0, z1: 0 });
+floor(STAIRS.x0, STAIRS.z0, STAIRS.x1, STAIRS.z1, (x) => ramp(x), { x0: 0, x1: 0, z0: 0.12, z1: 0.14 });
 floor(5.5, 2, 6.5, 4.6, 3, { x0: 0 });                                          // landing
-floor(UP_DOOR.x0, 1.6, UP_DOOR.x1, 2.4, 3, { x0: 0.1, x1: 0.1, z0: 0, z1: 0 });
+floor(UP_DOOR.x0, 1.6, UP_DOOR.x1, 2.4, 3, { x0: 0.08, x1: 0.08, z0: 0, z1: 0 });
 floor(UP.x0, UP.z0, UP.x1, UP.z1, 3);
 block(1.95, 3.6, 5.5, 4.6, -0.5, 0.005);                // the space under the stairs
 block(5.35, 2.0, 5.6, 3.55, 2.5, 3.5);                  // landing rail

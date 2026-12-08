@@ -169,8 +169,8 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   root.add(faceLight);
   // glassZ is where the pane is; inward is the way into the house (+z or -z).
   const FACE_SPOTS = [
-    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.2), ry: 0, glassZ: -2.0, inward: 1 },
-    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.2), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.32), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.32), ry: 0, glassZ: -2.0, inward: 1 },
     { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 4.95), ry: Math.PI, glassZ: 4.6, inward: -1 },
   ];
   // How long it will stand there unwatched before it comes through the glass.
@@ -212,7 +212,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     const c = lookCos(_a);
     if (c > 0.85 || c < 0.2) return false;
     watcher.group.position.copy(p); watcher.group.rotation.y = s.ry;
-    watcher.group.visible = true; watcher.animate(0, 0);
+    watcher.group.visible = true; watcher.setReach(0.05); watcher.animate(0, 0);
     Object.assign(face_, { on: true, t: 0, seen: 0, drop: 0, ignored: 0, taps: 0, smash: 0, room: s.room, spot: s });
     return true;
   }
@@ -255,7 +255,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
       eye(_b); _b.y -= 1.45;
       watcher.group.position.lerp(_b, Math.min(1, dt * 7));
       watcher.group.rotation.y = Math.atan2(_b.x - watcher.group.position.x, _b.z - watcher.group.position.z) || watcher.group.rotation.y;
-      watcher.animate(dt, 2.5);
+      watcher.reach = 1; watcher.animate(dt, 2.5);
       if (face_.smash > 0.55) { hideFace(); onDeath?.('window'); }
       return;
     }
@@ -266,7 +266,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
       if (face_.drop > 0.45) hideFace();
       return;
     }
-    watcher.head.rotation.z = Math.sin(face_.t * 0.7) * 0.2;
+    watcher.animate(dt, 0); watcher.head.rotation.z = Math.sin(face_.t * 0.7) * 0.2;
     if (playerRoom() !== face_.room) { hideFace(); return; }
     if (lookCos(_a) > 0.93) face_.seen += dt;
     else { face_.ignored += dt; face_.seen = Math.max(0, face_.seen - dt * 0.5); }

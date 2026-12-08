@@ -70,7 +70,7 @@ export function buildFigure() {
     const el = new THREE.Group(); el.position.y = -0.34; sh.add(el);
     cyl(el, 0.04, 0.32, 0, -0.16, 0, s < 0 ? skin : char, 8, 0.032);   // the left forearm wears someone's marks
     for (let k = 0; k < 4; k++) box(el, 0.008, 0.08, 0.008, (k - 1.5) * 0.014, -0.36, 0.01, char);
-    sh.rotation.x = -0.9; el.rotation.x = -0.4;
+    sh.rotation.x = -0.3; el.rotation.x = -0.18;
     arms.push({ sh, el, s });
   }
   // legs
@@ -88,19 +88,28 @@ export function buildFigure() {
     e.rotation.z = Math.random() * 3;
   }
   let phase = 0;
-  return {
-    group: g, head, jaw,
+  // How far the arms reach forward, 0 (hanging) to 1 (grasping at you). Kept low near
+  // walls and glass so the hands don't pass through them; raised only to grab.
+  let r = 0.2;
+  const F = {
+    group: g, head, jaw, reach: 0.2,
+    setReach(v) { F.reach = v; r = v; },
     // walking (speed in m/s) or standing and twitching
     animate(dt, speed) {
+      r += (F.reach - r) * Math.min(1, dt * 4);
       phase += dt * (speed > 0.05 ? 5.5 : 1.2);
       const sw = speed > 0.05 ? Math.sin(phase) : 0;
       for (const l of legs) { l.hp.rotation.x = sw * 0.5 * l.s; l.kn.rotation.x = Math.max(0, -sw * l.s) * 0.8; }
-      for (const a of arms) { a.sh.rotation.x = -0.9 - sw * 0.25 * a.s + Math.sin(phase * 0.7 + a.s) * 0.08; }
+      for (const a of arms) {
+        a.sh.rotation.x = -0.12 - 0.85 * r - sw * (0.1 + 0.15 * r) * a.s + Math.sin(phase * 0.7 + a.s) * 0.06;
+        a.el.rotation.x = -0.12 - 0.3 * r;
+      }
       body.position.y = Math.abs(sw) * 0.03;
       head.rotation.z = Math.sin(phase * 0.37) * 0.15 + (Math.random() < 0.01 ? (Math.random() - 0.5) * 0.6 : 0);
       jaw.position.y = -0.1 - Math.max(0, Math.sin(phase * 0.5)) * 0.02;
     },
   };
+  return F;
 }
 
 // ---------------------------------------------------------------------
@@ -256,6 +265,14 @@ export function makeBurned({ scene, ctx }) {
         break;
     }
     if (fig.group.visible) {
+      // arms up only when it's in the room with you and close enough to grab
+      let reach = 0.15;
+      if (B.phase === 'inside' || B.phase === 'caught') {
+        ctx.playerPos(_p);
+        const close = Math.hypot(_p.x - pos.x, _p.z - pos.z) < 1.8 && Math.abs(_p.y - pos.y) < 1 && regionNode(_p.x, _p.y, _p.z) === regionNode(pos.x, pos.y, pos.z);
+        reach = close ? 1 : 0.3;
+      }
+      fig.reach = reach;
       fig.animate(dt, speed);
       if (B.inside) { footD += pos.distanceTo(lastFoot); lastFoot.copy(pos); if (footD > 0.5) { footD = 0; stepPrint(); } }
       if (speed > 0.05 && (stepT -= dt) <= 0) { sound.step(); stepT = 0.45; }
