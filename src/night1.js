@@ -95,14 +95,10 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
   for (const fx of [-0.06, 0.06]) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), mats.brass); f.position.set(fx, 0.2, 0); clock.add(f); }   // bells
   surfaces.push({ x0: -0.72, z0: -1.68, x1: -0.48, z1: -1.56, y: TOP + 0.03 });
   register({ obj: clock, clickMeshes: [caseM, dial], get hint() { return `Desk clock: ${clockText()}`; } });
-  let lastMin = -1;
   function updateClock() {
     const m = 20 * 60 + S.time * 600 / NIGHT_LENGTH;
     minHand.rotation.z = -((m % 60) / 60) * Math.PI * 2;
     hourHand.rotation.z = -(((m / 60) % 12) / 12) * Math.PI * 2;
-    // a soft tick every game minute
-    const whole = Math.floor(m);
-    if (whole !== lastMin) { if (lastMin >= 0) noise(5200, 0.012, 0.03, 6); lastMin = whole; }
   }
   updateClock();
 
