@@ -5,6 +5,7 @@ import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFa
 import { buildHouse, standAt } from './house.js';
 import { buildCity } from './city.js';
 import { buildNight1 } from './night1.js';
+import { dressHouse } from './dressing.js';
 import { noise, tone } from './audio.js';
 import { makeReader } from './reader.js';
 import { items, initInteract, rayPick, nearestGrab, nearestPress } from './interact.js';
@@ -29,6 +30,8 @@ document.body.appendChild(VRButton.createButton(renderer));
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05060a);
+// a thin haze in the air: the far end of the hall goes soft and dark
+scene.fog = new THREE.FogExp2(0x070504, 0.05);
 
 const player = new THREE.Group();
 const START = { x: 0.1, z: -0.55, yaw: 0, pitch: -0.25 };
@@ -39,7 +42,7 @@ camera.position.set(0, 1.6, 0);
 player.add(camera);
 
 // Light: cold night from above, the city's fire through the window, and the lantern
-const hemi = new THREE.HemisphereLight(0x4a5070, 0x24140c, 0.6);
+const hemi = new THREE.HemisphereLight(0x4a5070, 0x24140c, 0.75);
 scene.add(hemi);
 const fireLight = new THREE.DirectionalLight(0xff7a3a, 0.7);
 fireLight.position.set(-4, 3, -8);
@@ -55,6 +58,32 @@ scene.add(backFill);
 initInteract(scene);
 const { yardGlow, frosted, bed, candle } = buildHouse(scene);
 frosted.material.opacity = 0.6;
+const dressing = dressHouse(scene);
+// dust hanging in the air, drifting, catching the light
+const DUST = 700;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST * 3), dustVel = new Float32Array(DUST * 3);
+const DUST_BOX = [[-2.4, 0.1, -1.9, 2.4, 2.8, 1.9], [-2.4, 0.1, 2.1, 6.4, 5.5, 4.5], [2.6, 3.1, -1.9, 6.4, 5.7, 1.9]];
+for (let i = 0; i < DUST; i++) {
+  const b = DUST_BOX[i % 3];
+  dustPos.set([b[0] + Math.random() * (b[3] - b[0]), b[1] + Math.random() * (b[4] - b[1]), b[2] + Math.random() * (b[5] - b[2])], i * 3);
+  dustVel.set([(Math.random() - 0.5) * 0.02, (Math.random() - 0.6) * 0.01, (Math.random() - 0.5) * 0.02], i * 3);
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xd8b890, size: 0.008, transparent: true, opacity: 0.55, depthWrite: false }));
+scene.add(dust);
+function updateDust(dt, t) {
+  for (let i = 0; i < DUST; i++) {
+    const b = DUST_BOX[i % 3], k = i * 3;
+    dustPos[k] += (dustVel[k] + Math.sin(t * 0.3 + i) * 0.004) * dt;
+    dustPos[k + 1] += dustVel[k + 1] * dt;
+    dustPos[k + 2] += (dustVel[k + 2] + Math.cos(t * 0.27 + i) * 0.004) * dt;
+    if (dustPos[k + 1] < b[1]) dustPos[k + 1] = b[4];
+    if (dustPos[k] < b[0] || dustPos[k] > b[3]) dustVel[k] = -dustVel[k];
+    if (dustPos[k + 2] < b[2] || dustPos[k + 2] > b[5]) dustVel[k + 2] = -dustVel[k + 2];
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+}
 // a little fire spill through the hall's frosted glass, and grey sky upstairs
 const upFill = new THREE.PointLight(0x8090b0, 0.5, 5, 1.5);
 upFill.position.set(4.6, 5.0, -0.6);
@@ -148,9 +177,9 @@ function restartNight(lines) {
 }
 let powerOn = true;
 const night = buildNight1({
-  scene, camera, player, bed, speak,
+  scene, camera, player, bed, dressing, speak,
   notice: (text) => showCard([[text]], 3),
-  setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.6 : 0.1; backFill.visible = on; upFill.visible = on; },
+  setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.75 : 0.1; backFill.visible = on; upFill.visible = on; },
   onDeath: () => {
     // something grabs you from behind; the screen goes black
     noise(5000, 0.25, 0.5, 1, 'highpass'); noise(300, 0.6, 0.6, 0.7); tone(60, 1.2, 0.3, 'sawtooth', 30);
@@ -471,6 +500,7 @@ renderer.setAnimationLoop(() => {
   for (const it of items) it.update?.(dt);
   night.update(dt, t);
   city.update(dt, t);
+  updateDust(dt, t);
   windowFill.intensity = 1.1 + Math.sin(t * 2.1) * 0.15 + Math.sin(t * 5.3) * 0.08;
   yardGlow.intensity = 0.5 + Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.1) * 0.06;
   candle.intensity = 0.85 + Math.sin(t * 9) * 0.06 + Math.sin(t * 23) * 0.04;

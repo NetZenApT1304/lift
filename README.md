@@ -32,6 +32,14 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
     - The breaker box is in the **utility closet under the stairs**.
     - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
     - You can't see the breaker without the lit lantern.
+- **Something is always watching.**
+  - **The Ledger's eyes.** Brass cameras with red lenses sit high in the key room, the hall, the landing and the bedroom. They turn to follow you while you're in the room and sweep when you're not, with a small servo whine. When the power cuts out they go dark.
+  - **The Commissioner.** A portrait in the hall whose eyes follow you.
+  - **Faces at the window.** Out of the corner of your eye, someone stands at the key room window, the bedroom window, or behind the hall's frosted glass. If you turn to look, it drops out of sight.
+  - **Eyes in the dark.** A pair of pale eyes in a dark corner, a doorway or under the stairs, more often when the power is off. They blink and are gone when you look at them or bring the lantern near.
+  - **The house.** Footsteps overhead when you're downstairs and below when you're upstairs, knocks inside the walls, a creak on the stairs, the pendant lamp swaying by itself, a hall sconce that stutters, and now and then a whisper of your name.
+  - **Evidence.** Pale handprints appear one at a time on the outside of the key room window as the night goes on. When one of the Burned gets in, it leaves ash footprints wherever it walks.
+- **The house is lived in, and left behind.** Stains, soot and cobwebs. Ledger shelves and an open filing cabinet with files spilled out. A wall calendar crossed off up to day 1,797. A coat and scarf by the door, a cold mug on the desk. Readable things: the hall notice board, with missing-person posters and a child's drawing, and the tally marks scratched into the bedroom wall by whoever slept here before. In the bedroom: a mirror under a sheet, a photo turned face down, and a wardrobe left ajar onto black. Fog, drifting dust and a dark vignette close the rooms in.
 - **Dying restarts the night**, and so does reaching dawn before you're asleep, whether or not the code went. The records you've read stay marked as read.
 
 ## Controls
@@ -68,7 +76,9 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
 | `src/engine.js` | The records engine: screen, brass keyboard, search and reading views |
 | `src/records.js` | The station's records and the search rule; night one's code |
 | `src/relay.js` | The relay monitor: tonight's order, the hour, the yard door, a keypad, faults and lockout |
-| `src/burned.js` | The Burned: the figure, visits at the door, prising the bar, hunting through the house, fleeing light |
+| `src/burned.js` | The Burned: the figure, visits at the door, prising the bar, hunting through the house, fleeing light, ash footprints |
+| `src/dressing.js` | Set dressing for every room: decals, furniture, clutter, readable notices and tally marks, handprints on the window |
+| `src/watchers.js` | Things that watch you: the Ledger's cameras, the portrait, faces at the windows, eyes in the dark, house sounds and events |
 | `src/city.js` | Calder through the window: layered skyline, fire glow, smoke, embers |
 | `src/interact.js` | Interactions: carry, snap points, drawers, hinged doors, pressables, ray picking |
 | `src/reader.js` | Readable paper: page drawing and the reading view |
@@ -87,5 +97,6 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
   - a forced door, being caught, and the restart
   - a power cut, and resetting the breaker by lantern light
   - sleeping to end the night, being refused sleep before the code is sent, and dawn arriving before sleep
+  - the watchers: cameras tracking you, a window face ducking when looked at, eyes in the dark, handprints and footprints
 - It has not been tested on a headset yet.
 - Nights two to eight are not built.

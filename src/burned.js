@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { lit, box, cyl } from './util.js';
 import { noise, tone } from './audio.js';
 import { standAt } from './house.js';
+import { decalTextures } from './dressing.js';
 
 // ---------------------------------------------------------------------
 // Where they walk inside: a few points joined up, and how to tell which part of
@@ -60,7 +61,7 @@ export function buildFigure() {
   const head = new THREE.Group(); head.position.set(0, 1.5, 0.14); body.add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), char); skull.scale.set(1, 1.15, 1.05); head.add(skull);
   const jaw = box(head, 0.12, 0.05, 0.1, 0, -0.1, 0.03, raw);
-  for (const ex of [-0.04, 0.04]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8d0b8 })); e.position.set(ex, 0.01, 0.1); head.add(e); }
+  for (const ex of [-0.04, 0.04]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0e8d0, fog: false })); e.position.set(ex, 0.01, 0.1); head.add(e); }
   // arms: long, reaching
   const arms = [];
   for (const s of [-1, 1]) {
@@ -125,6 +126,19 @@ export function makeBurned({ scene, ctx }) {
     fade: 0,
   };
   const pos = fig.group.position;
+  // soot footprints wherever one has walked inside; they stay until the night starts again
+  const footMat = new THREE.MeshBasicMaterial({ map: decalTextures().foot, transparent: true, depthWrite: false, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+  const feet = [];
+  for (let k = 0; k < 60; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.24).rotateX(-Math.PI / 2), footMat); m.visible = false; scene.add(m); feet.push(m); }
+  let footI = 0, footD = 0, footSide = 1;
+  const lastFoot = new THREE.Vector3();
+  function stepPrint() {
+    if (pos.z > 4.6) return;                       // only indoors
+    const m = feet[footI++ % feet.length];
+    const r = fig.group.rotation.y;
+    m.position.set(pos.x + Math.cos(r) * 0.09 * footSide, pos.y + 0.004, pos.z - Math.sin(r) * 0.09 * footSide);
+    m.rotation.y = r; m.visible = true; footSide = -footSide;
+  }
   const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 
   function vol(v) { ctx.playerPos(_p); const d = _p.distanceTo(pos); return v * THREE.MathUtils.clamp(1.6 / Math.max(d, 0.3), 0.12, 1); }
@@ -243,6 +257,7 @@ export function makeBurned({ scene, ctx }) {
     }
     if (fig.group.visible) {
       fig.animate(dt, speed);
+      if (B.inside) { footD += pos.distanceTo(lastFoot); lastFoot.copy(pos); if (footD > 0.5) { footD = 0; stepPrint(); } }
       if (speed > 0.05 && (stepT -= dt) <= 0) { sound.step(); stepT = 0.45; }
       if (B.inside && (breathT -= dt) <= 0) { sound.breath(); breathT = 1.6 + Math.random(); }
     }
@@ -254,12 +269,12 @@ export function makeBurned({ scene, ctx }) {
   }
   function enter() {
     B.inside = true; B.pry = 0; ctx.setPry(0);
-    pos.copy(DOOR_SPOT); B.node = 0; B.route = [1];
+    pos.copy(DOOR_SPOT); lastFoot.copy(pos); B.node = 0; B.route = [1];
     setPhase('inside'); whisper('Wren.');
   }
   // the player heard typing: the next visit comes sooner
   B.noise = (s) => { if (B.phase === 'idle' && !B.inside) B.timer -= s; };
-  B.reset = () => { B.inside = false; B.pry = 0; B.route = []; B.node = 0; B.visits = 0; B.timer = 55; fig.group.visible = false; setPhase('idle'); };
+  B.reset = () => { for (const f of feet) f.visible = false; footI = 0; B.inside = false; B.pry = 0; B.route = []; B.node = 0; B.visits = 0; B.timer = 55; fig.group.visible = false; setPhase('idle'); };
   B.fig = fig;
   B.forceVisit = () => { B.timer = 0; };
   return B;

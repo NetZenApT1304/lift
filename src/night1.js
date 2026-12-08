@@ -12,12 +12,14 @@ import { makeBurned, DOOR_POINT } from './burned.js';
 import { NIGHT1_CODE, RECORDS } from './records.js';
 import { sfx, noise, tone } from './audio.js';
 import { drawPaper } from './reader.js';
+import { buildWatchers } from './watchers.js';
+import { decalTextures, decal } from './dressing.js';
 
 export const NIGHT_LENGTH = 480;          // seconds of play from 20:00 to 06:00
 const OIL = 300;                          // seconds of light in a full lantern
 const TOP = 0.78;                         // desk height
 
-export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn, onRelay, onSleep, notice, setLights }) {
+export function buildNight1({ scene, camera, player, bed, dressing, speak, onDeath, onDawn, onRelay, onSleep, notice, setLights }) {
   const S = {
     time: 0, relayed: false, slept: false, dead: false, over: false, attempts: 1,
     found: new Set(),                     // records read: these survive a restart
@@ -185,6 +187,9 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
     canGrab: () => !barSnap.occupant,
     onChange: (a) => { if (a > 0.3) S.doorWasOpen = true; },
   });
+  // claw marks on the inside face: something has been in, and wanted out again
+  decal(pivot, decalTextures().scratch, 0.7, 0.7, doorW / 2 + 0.05, 1.25, -0.03, Math.PI, 0, 0.75);
+  decal(pivot, decalTextures().scratch, 0.5, 0.5, doorW / 2 - 0.15, 0.55, -0.03, Math.PI, 0, 0.6);
   doorIt.clickMeshes = [knob, slab];
   register(doorIt);
 
@@ -343,6 +348,14 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
   });
 
   // ======================================================================
+  // The things that watch you
+  // ======================================================================
+  function whisper(text, v = 0.4) {
+    try { if (!('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(text); u.rate = 0.55; u.pitch = 0.1; u.volume = v; speechSynthesis.speak(u); } catch { /* optional */ }
+  }
+  const watchers = buildWatchers({ scene, camera, player, dressing, S, lightNear, whisper });
+
+  // ======================================================================
   // Dying, dawn and starting again
   // ======================================================================
   function die() {
@@ -362,6 +375,7 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
     closetIt.target = null; closetIt.set(0); coverIt.target = null; coverIt.set(0);
     barIt.snapTo(barSnap);
     burned.reset();
+    watchers.reset();
     relay.reset();
     engine.reset();
     applyPower();
@@ -375,13 +389,14 @@ export function buildNight1({ scene, camera, player, bed, speak, onDeath, onDawn
 
   let termT = 0;
   return {
-    S, parts: { clock, engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
+    S, parts: { watchers, clock, engine, relay, burned, lanternIt, barIt, doorIt, barSnap, hookSnap, deskSnap, L, desk },
     toggleLantern, lanternPos, reset, cutPower, restorePower, breakerIt, closetIt, coverIt, bedIt,
     update(dt, t) {
       if (S.dead || S.over) return;
       S.time += dt;
       if (S.time >= NIGHT_LENGTH) { S.over = true; onDawn?.(S); return; }
       burned.update(dt);
+      watchers.update(dt);
       engine.update(dt);
       relay.update(dt);
       // the lantern: flicker, and burn oil while it's lit
