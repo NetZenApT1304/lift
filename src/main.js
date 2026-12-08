@@ -179,7 +179,7 @@ let powerOn = true;
 const night = buildNight1({
   scene, camera, player, bed, dressing, speak,
   notice: (text) => showCard([[text]], 3),
-  setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.75 : 0.1; backFill.visible = on; upFill.visible = on; },
+  setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.75 : 0.1; backFill.intensity = on ? 0.5 : 0; upFill.intensity = on ? 0.5 : 0; },
   onDeath: (S) => {
     // something grabs you from behind; the screen goes black
     noise(5000, 0.25, 0.5, 1, 'highpass'); noise(300, 0.6, 0.6, 0.7); tone(60, 1.2, 0.3, 'sawtooth', 30);
@@ -486,6 +486,39 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ---------------------------------------------------------------------
+// Frame rate: a readout (press P, or open with ?fps), and on desktop the render
+// resolution drops when frames run slow and comes back when there's room.
+// (In a headset the resolution is fixed for the session; foveation is already on.)
+// ---------------------------------------------------------------------
+const MAX_RATIO = Math.min(window.devicePixelRatio, 2);
+let pixelRatio = MAX_RATIO, fpsFrames = 0, fpsTime = 0, fpsShown = 0;
+let fpsOn = /[?&]fps\b/.test(location.search);
+const fpsCanvas = document.createElement('canvas'); fpsCanvas.width = 256; fpsCanvas.height = 64;
+const fpsTex = new THREE.CanvasTexture(fpsCanvas);
+const fpsPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.02), new THREE.MeshBasicMaterial({ map: fpsTex, transparent: true, depthTest: false, fog: false }));
+fpsPanel.position.set(-0.11, 0.075, -0.3); fpsPanel.renderOrder = 999; fpsPanel.visible = fpsOn; camera.add(fpsPanel);
+window.addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !typing) { fpsOn = !fpsOn; fpsPanel.visible = fpsOn; } });
+function drawFps() {
+  const g = fpsCanvas.getContext('2d'); g.clearRect(0, 0, 256, 64);
+  g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, 256, 64);
+  g.fillStyle = fpsShown >= 70 ? '#7f7' : fpsShown >= 45 ? '#fd6' : '#f66'; g.font = 'bold 30px monospace';
+  g.fillText(`${fpsShown} fps` + (renderer.xr.isPresenting ? ' VR' : ` x${pixelRatio.toFixed(2)}`), 10, 42);
+  fpsTex.needsUpdate = true;
+}
+function frameRate(dt) {
+  fpsFrames++; fpsTime += clock.getElapsedTime() - (frameRate.last ?? 0); frameRate.last = clock.getElapsedTime();
+  if (fpsTime < 1) return;
+  fpsShown = Math.round(fpsFrames / fpsTime); fpsFrames = 0; fpsTime = 0;
+  if (fpsOn) drawFps();
+  if (renderer.xr.isPresenting) return;
+  // desktop: aim for a smooth 50+
+  let want = pixelRatio;
+  if (fpsShown < 45) want = Math.max(0.5, pixelRatio - 0.15);
+  else if (fpsShown > 58) want = Math.min(MAX_RATIO, pixelRatio + 0.1);
+  if (want !== pixelRatio) { pixelRatio = want; renderer.setPixelRatio(pixelRatio); renderer.setSize(window.innerWidth, window.innerHeight); }
+}
+
 renderer.xr.addEventListener('sessionstart', () => {
   audio(); startAmbient();
   // VR: your real head height takes over; drop anything held on the desktop
@@ -501,6 +534,7 @@ renderer.xr.addEventListener('sessionend', () => { camera.position.set(0, 1.6, 0
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  frameRate(dt);
   if (!renderer.xr.isPresenting) desktopMove(dt);
   for (const h of hands) updateHand(h, dt);
   for (const it of items) it.update?.(dt);
@@ -529,6 +563,7 @@ setTimeout(introCard, 200);
 window.__lift = {
   night, reader, deskHand, desktopClick, deskDrop, player, camera, scene, items, hands,
   get typing() { return typing; },
+  renderer,
   setView(x, z, y, p, h) { player.position.set(x, h ?? standAt(x, z, player.position.y) ?? 0, z); yaw = y; pitch = p; camera.rotation.set(p, y, 0, 'YXZ'); },
   walk,
 };

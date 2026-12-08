@@ -21,7 +21,7 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
   const scr = makeScreen(0.56, 0.383, SW, SH);
   scr.mesh.position.set(0, 0.31, 0.002);
   g.add(scr.mesh);
-  const glow = new THREE.PointLight(0xffa040, 0.9, 3.2, 1.6);
+  const glow = new THREE.PointLight(0xffa040, 1.1, 3.6, 1.6);
   glow.position.set(0, 0.35, 0.3);
   g.add(glow);
 
@@ -173,8 +173,8 @@ export function buildEngine({ parent, x, y, z, mats, found, onKey }) {
       else return false;
       return true;
     },
-    setPower(on) { S.power = on; glow.visible = on; draw(); },
-    reset() { S.power = true; glow.visible = true; S.mode = 'search'; S.query = ''; S.results = []; S.sel = 0; S.rec = null; draw(); },
-    update(dt) { const was = blink < 0.5; blink = (blink + dt) % 1; if (was !== (blink < 0.5) && S.mode === 'search') draw(); if (S.power) glow.intensity = 0.85 + Math.random() * 0.06; },
+    setPower(on) { S.power = on; if (!on) glow.intensity = 0; draw(); },
+    reset() { S.power = true; S.mode = 'search'; S.query = ''; S.results = []; S.sel = 0; S.rec = null; draw(); },
+    update(dt) { const was = blink < 0.5; blink = (blink + dt) % 1; if (was !== (blink < 0.5) && S.mode === 'search') draw(); if (S.power) glow.intensity = 1.1 + Math.random() * 0.06; },
   };
 }

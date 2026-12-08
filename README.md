@@ -59,6 +59,9 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
 - **Click the records engine:** type with your real keyboard. The arrows pick a record, Enter opens it, Backspace rubs out or goes back, and Esc stops typing.
 - **F:** light or put out the lantern, when you're holding it or near it.
 - **Click the relay keypad** to key the code, and **click the bed** to sleep.
+- **P:** show or hide the frame rate. Add `?fps` to the address to show it from the start, including in the headset.
+
+**Performance.** In the headset, rendering runs at 0.9 resolution with foveation on. On desktop, the resolution drops automatically when the frame rate falls below 45 and comes back when there's room. Lights are dimmed rather than switched off, so a power cut doesn't make every material recompile.
 
 ## Running it
 

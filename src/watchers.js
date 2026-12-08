@@ -41,6 +41,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   // ===================================================================
   const lensOn = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
   const lensOff = new THREE.MeshBasicMaterial({ color: 0x1a0806 });
+  const lensGlowMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,60,20,0.8)'); gr.addColorStop(1, 'rgba(255,30,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const eyes = [];
   // Each eye hangs off a wall bracket: a plate on the wall, an arm out from it, and the
   // camera on a pan/tilt head at the end. (x, y, z) is the plate; nry is the wall's
@@ -65,7 +66,8 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     box(pitchG, 0.07, 0.05, 0.06, 0, 0, -0.08, mats.iron);
     const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 14, 1, true), lit({ color: 0x1a1612, side: THREE.DoubleSide })); hood.rotation.x = Math.PI / 2; hood.position.z = 0.14; pitchG.add(hood);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 16), lensOn); lens.position.z = 0.121; pitchG.add(lens);
-    const glint = new THREE.PointLight(0xff2a10, 0.25, 0.8, 2); glint.position.z = 0.17; pitchG.add(glint);
+    // a red glow round the lens (a sprite: four more point lights would cost every surface in the house)
+    const glint = new THREE.Sprite(lensGlowMat); glint.scale.setScalar(0.14); glint.position.z = 0.13; pitchG.add(glint);
     const plate = label(0.12, 0.03, 256, (c, w, h) => { c.fillStyle = '#8a6a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1006'; c.font = 'bold 40px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LEDGER VII', w / 2, h / 2 + 2); }, { basic: false });
     plate.position.set(0, 0.056, 0.03); plate.rotation.x = -Math.PI / 2; pitchG.add(plate);
     const rest = [nry, 0.5];

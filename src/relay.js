@@ -23,8 +23,8 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
     c.fillStyle = '#9a7a3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a1c08'; c.font = 'bold 64px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RELAY  R9', w / 2, h / 2 + 4);
   }, { basic: false });
   badge.position.set(0, 0.085, -0.019); g.add(badge);
-  const glow = new THREE.PointLight(0xffa040, 0.5, 2.4, 1.6);
-  glow.position.set(0, 0.3, 0.25); g.add(glow);
+  // (no light of its own: the records engine's glow lights this screen's face too)
+
 
   // the keypad in front of it
   const pad = new THREE.Group();
@@ -121,11 +121,10 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
 
   return {
     group: g, screen: scr.mesh, badge, state: R, keys, key, draw,
-    setPower(on) { R.power = on; glow.visible = on; draw(); },
-    reset() { R.power = true; glow.visible = true; R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.sending = false; R.message = ''; draw(); },
+    setPower(on) { R.power = on; draw(); },
+    reset() { R.power = true; R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.sending = false; R.message = ''; draw(); },
     update(dt) {
       if (R.lockout > 0) { R.lockout -= dt; if (R.lockout <= 0) { R.lockout = 0; R.message = ''; } }
-      if (R.power) glow.intensity = 0.45 + Math.random() * 0.05;
     },
   };
 }
