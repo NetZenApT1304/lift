@@ -2,7 +2,8 @@
 //   · The Ledger's eyes: brass lenses high in the corners that turn to follow you.
 //   · A portrait in the hall whose eyes follow you.
 //   · Faces at the windows that are only there at the edge of your sight; look straight
-//     at one and it drops away.
+//     at one and it drops away. Leave one unwatched and it taps, cracks the pane, and
+//     comes through the glass.
 //   · Eyes in the dark corners that go out when the lantern comes near.
 //   · The house itself: footsteps upstairs when you're down, knocking in the walls, the
 //     dead lamp swinging, a sconce that stutters, someone whispering your name.
@@ -23,7 +24,7 @@ function roomOf(x, y, z) {
   return 'hall';
 }
 
-export function buildWatchers({ scene, camera, player, dressing, S, lightNear, whisper }) {
+export function buildWatchers({ scene, camera, player, dressing, S, lightNear, whisper, onDeath }) {
   const root = new THREE.Group(); scene.add(root);
   const W = { faceT: 30 + Math.random() * 20, eyesT: 35 + Math.random() * 20, houseT: 18 + Math.random() * 14, enabled: true };
 
@@ -41,26 +42,42 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   const lensOn = new THREE.MeshBasicMaterial({ color: 0xff2a10 });
   const lensOff = new THREE.MeshBasicMaterial({ color: 0x1a0806 });
   const eyes = [];
-  function ledgerEye(x, y, z, room, rest) {
-    const mount = new THREE.Group(); mount.position.set(x, y, z); root.add(mount);
-    box(mount, 0.1, 0.04, 0.1, 0, 0.02, 0, mats.iron);
-    cyl(mount, 0.012, 0.08, 0, -0.04, 0, mats.iron, 6);
-    const yawG = new THREE.Group(); yawG.position.y = -0.08; mount.add(yawG);
+  // Each eye hangs off a wall bracket: a plate on the wall, an arm out from it, and the
+  // camera on a pan/tilt head at the end. (x, y, z) is the plate; nry is the wall's
+  // outward normal as a yaw (0 = +z, PI/2 = +x).
+  function ledgerEye(x, y, z, nry, room) {
+    const mount = new THREE.Group(); mount.position.set(x, y, z); mount.rotation.y = nry; root.add(mount);
+    box(mount, 0.12, 0.16, 0.02, 0, 0, 0.01, mats.iron);
+    for (const [bx, by] of [[-0.04, 0.06], [0.04, 0.06], [-0.04, -0.06], [0.04, -0.06]]) cyl(mount, 0.007, 0.012, bx, by, 0.022, mats.brass, 6).rotation.x = Math.PI / 2;
+    box(mount, 0.03, 0.03, 0.22, 0, 0, 0.13, mats.iron);
+    cyl(mount, 0.012, 0.06, 0, -0.03, 0.23, mats.iron, 6);
+    // a cable looping down from the arm into the wall
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.01, 0.2), new THREE.Vector3(0, -0.12, 0.14), new THREE.Vector3(0, -0.16, 0.05), new THREE.Vector3(0, -0.1, 0.01)]), 12, 0.006, 5), lit({ color: 0x0c0a08 }));
+    mount.add(cable);
+    // the head lives in world space so its yaw and pitch are plain world angles
+    const n = new THREE.Vector3(Math.sin(nry), 0, Math.cos(nry));
+    const yawG = new THREE.Group(); yawG.position.set(x, y - 0.09, z).addScaledVector(n, 0.23); root.add(yawG);
+    cyl(yawG, 0.03, 0.03, 0, 0.02, 0, mats.brass, 12);
     const pitchG = new THREE.Group(); yawG.add(pitchG);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 14), mats.brass); body.rotation.x = Math.PI / 2; pitchG.add(body);
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 14, 1, true), lit({ color: 0x1a1612, side: THREE.DoubleSide })); hood.rotation.x = Math.PI / 2; hood.position.z = 0.09; pitchG.add(hood);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), lensOn); lens.position.z = 0.081; pitchG.add(lens);
-    const glint = new THREE.PointLight(0xff2a10, 0.25, 0.8, 2); glint.position.z = 0.12; pitchG.add(glint);
+    // camera body along local +z; the lens is at the front
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.18, 14), mats.brass); body.rotation.x = Math.PI / 2; body.position.z = 0.03; pitchG.add(body);
+    box(pitchG, 0.07, 0.05, 0.06, 0, 0, -0.08, mats.iron);
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 14, 1, true), lit({ color: 0x1a1612, side: THREE.DoubleSide })); hood.rotation.x = Math.PI / 2; hood.position.z = 0.14; pitchG.add(hood);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 16), lensOn); lens.position.z = 0.121; pitchG.add(lens);
+    const glint = new THREE.PointLight(0xff2a10, 0.25, 0.8, 2); glint.position.z = 0.17; pitchG.add(glint);
     const plate = label(0.12, 0.03, 256, (c, w, h) => { c.fillStyle = '#8a6a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1006'; c.font = 'bold 40px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LEDGER VII', w / 2, h / 2 + 2); }, { basic: false });
-    plate.position.set(0, -0.03, 0.06); body.add(plate); plate.rotation.x = -Math.PI / 2;
+    plate.position.set(0, 0.056, 0.03); plate.rotation.x = -Math.PI / 2; pitchG.add(plate);
+    const rest = [nry, 0.5];
     const e = { mount, yawG, pitchG, lens, glint, room, rest, yaw: rest[0], pitch: rest[1], sweep: Math.random() * 6, whirT: 0 };
+    yawG.rotation.y = e.yaw; pitchG.rotation.x = e.pitch;
     eyes.push(e);
     return e;
   }
-  ledgerEye(2.3, 2.88, 1.82, 'key', [Math.PI * 1.25, -0.5]);
-  ledgerEye(-2.32, 2.95, 2.2, 'hall', [Math.PI * 0.6, -0.35]);
-  ledgerEye(6.3, 5.78, 1.8, 'bed', [Math.PI * 1.25, -0.55]);
-  ledgerEye(6.3, 5.9, 4.4, 'landing', [Math.PI * 1.5, -0.6]);
+  ledgerEye(2.2, 2.62, -1.99, 0, 'key');                 // top right of the key room window, facing the desk
+  ledgerEye(-2.49, 2.75, 3.3, Math.PI / 2, 'hall');      // west end of the hall
+  ledgerEye(6.49, 5.4, 1.4, -Math.PI / 2, 'bed');        // bedroom, east wall
+  ledgerEye(6.49, 5.5, 3.7, -Math.PI / 2, 'landing');    // over the landing
   function updateEyes(dt) {
     const pr = playerRoom();
     eye(_b);
@@ -71,20 +88,20 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
       let ty, tp;
       const sees = e.room === pr || (e.room === 'hall' && pr === 'landing') || (e.room === 'landing' && pr === 'hall');
       if (sees) {
-        e.mount.getWorldPosition(_a); _a.y -= 0.08;
+        e.yawG.getWorldPosition(_a);
         const dx = _b.x - _a.x, dy = _b.y - _a.y, dz = _b.z - _a.z;
-        ty = Math.atan2(dx, dz); tp = -Math.atan2(-dy, Math.hypot(dx, dz));
+        ty = Math.atan2(dx, dz); tp = Math.atan2(-dy, Math.hypot(dx, dz));
       } else {
         // nobody to watch: a slow sweep of the room
         e.sweep += dt * 0.25;
-        ty = e.rest[0] + Math.sin(e.sweep) * 0.6; tp = e.rest[1];
+        ty = e.rest[0] + Math.sin(e.sweep) * 0.9; tp = e.rest[1];
       }
       const dyaw = Math.atan2(Math.sin(ty - e.yaw), Math.cos(ty - e.yaw));
       const step = Math.min(1, dt * (sees ? 2.2 : 1));
       e.yaw += dyaw * step; e.pitch += (tp - e.pitch) * step;
       e.yawG.rotation.y = e.yaw; e.pitchG.rotation.x = e.pitch;
       // a servo whine when it swings to catch up with you
-      if (Math.abs(dyaw) > 0.35 && (e.whirT -= dt) <= 0 && sees) { e.mount.getWorldPosition(_a); tone(880, 0.25, vol(_a, 0.025), 'triangle', 1100); e.whirT = 0.8; }
+      if (Math.abs(dyaw) > 0.35 && (e.whirT -= dt) <= 0 && sees) { e.yawG.getWorldPosition(_a); tone(880, 0.25, vol(_a, 0.025), 'triangle', 1100); e.whirT = 0.8; }
       e.lens.scale.setScalar(sees ? 1 + Math.sin(performance.now() * 0.004) * 0.08 : 0.8);
     }
   }
@@ -135,12 +152,40 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   const watcher = buildFigure();
   watcher.group.visible = false;
   root.add(watcher.group);
+  // glassZ is where the pane is; inward is the way into the house (+z or -z).
   const FACE_SPOTS = [
-    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.4, 1.4), -0.15, -2.35), ry: 0 },
-    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.4), 2.85, -2.35), ry: 0 },
-    { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 4.95), ry: Math.PI },
+    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.35), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.35), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 4.95), ry: Math.PI, glassZ: 4.6, inward: -1 },
   ];
-  const face_ = { on: false, t: 0, seen: 0, drop: 0 };
+  // How long it will stand there unwatched before it comes through the glass.
+  const FACE_PATIENCE = 8;
+  const face_ = { on: false, t: 0, seen: 0, drop: 0, ignored: 0, taps: 0, smash: 0 };
+
+  // the cracks it puts in the pane, and the glass when it goes
+  const crackTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.strokeStyle = 'rgba(235,228,215,0.85)'; g.lineWidth = 2;
+    for (let k = 0; k < 11; k++) {
+      g.beginPath(); g.moveTo(128, 128); let x = 128, y = 128; const ang = k * 0.57 + Math.random() * 0.3;
+      for (let st = 0; st < 7; st++) { x += Math.cos(ang + (Math.random() - 0.5) * 0.7) * 17; y += Math.sin(ang + (Math.random() - 0.5) * 0.7) * 17; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.lineWidth = 1.2; for (const r of [22, 46, 74]) { g.beginPath(); for (let k = 0; k <= 22; k++) { const t = k / 22 * Math.PI * 2; const rr = r * (0.85 + Math.random() * 0.3); g[k ? 'lineTo' : 'moveTo'](128 + Math.cos(t) * rr, 128 + Math.sin(t) * rr); } g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide, fog: false }));
+  crack.visible = false; root.add(crack);
+  const shardMat = new THREE.MeshBasicMaterial({ color: 0xb8c0c4, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  const shards = [];
+  for (let k = 0; k < 40; k++) {
+    const g = new THREE.BufferGeometry();
+    const sz = 0.03 + Math.random() * 0.09;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, sz * (0.4 + Math.random()), sz * 0.2, 0, sz * Math.random(), sz * (0.6 + Math.random()), 0], 3));
+    const m = new THREE.Mesh(g, shardMat); m.visible = false; root.add(m);
+    shards.push({ m, v: new THREE.Vector3(), w: new THREE.Vector3() });
+  }
+
   function trySpawnFace() {
     const room = playerRoom();
     const spots = FACE_SPOTS.filter((s) => s.room === room);
@@ -153,25 +198,72 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     if (c > 0.85 || c < 0.2) return false;
     watcher.group.position.copy(p); watcher.group.rotation.y = s.ry;
     watcher.group.visible = true; watcher.animate(0, 0);
-    Object.assign(face_, { on: true, t: 0, seen: 0, drop: 0, room: s.room });
+    Object.assign(face_, { on: true, t: 0, seen: 0, drop: 0, ignored: 0, taps: 0, smash: 0, room: s.room, spot: s });
     return true;
   }
+  function hideFace() { face_.on = false; watcher.group.visible = false; crack.visible = false; crack.material.opacity = 0; }
+  function tap(v) { watcher.head.getWorldPosition(_a); noise(1800, 0.05, vol(_a, v), 3, 'bandpass'); setTimeout(() => noise(1800, 0.05, vol(_a, v), 3, 'bandpass'), 140); }
+  function shatter() {
+    const s = face_.spot;
+    watcher.head.getWorldPosition(_a);
+    noise(6000, 0.5, 0.7, 1, 'highpass'); noise(2500, 0.9, 0.45, 0.8); noise(200, 0.4, 0.6, 1);
+    setTimeout(() => noise(4000, 0.6, 0.3, 0.6, 'highpass'), 120);
+    for (const sh of shards) {
+      sh.m.visible = true;
+      sh.m.position.set(_a.x + (Math.random() - 0.5) * 0.9, _a.y + (Math.random() - 0.5) * 0.8, s.glassZ + s.inward * 0.02);
+      sh.v.set((Math.random() - 0.5) * 2.5, Math.random() * 1.5, s.inward * (2 + Math.random() * 3));
+      sh.w.set(Math.random() * 12, Math.random() * 12, Math.random() * 12);
+    }
+    crack.visible = false;
+  }
+  function updateShards(dt) {
+    for (const sh of shards) {
+      if (!sh.m.visible) continue;
+      sh.v.y -= 9.8 * dt; sh.m.position.addScaledVector(sh.v, dt);
+      sh.m.rotation.x += sh.w.x * dt; sh.m.rotation.y += sh.w.y * dt; sh.m.rotation.z += sh.w.z * dt;
+      if (sh.m.position.y < player.position.y - 0.2) sh.m.visible = false;
+    }
+  }
   function updateFace(dt) {
+    updateShards(dt);
     if (!face_.on) return;
     face_.t += dt;
     watcher.head.getWorldPosition(_a);
+    if (face_.smash > 0) {
+      // through the glass and at you
+      face_.smash += dt;
+      eye(_b); _b.y -= 1.45;
+      watcher.group.position.lerp(_b, Math.min(1, dt * 7));
+      watcher.group.rotation.y = Math.atan2(_b.x - watcher.group.position.x, _b.z - watcher.group.position.z) || watcher.group.rotation.y;
+      watcher.animate(dt, 2.5);
+      if (face_.smash > 0.55) { hideFace(); onDeath?.('window'); }
+      return;
+    }
     if (face_.drop > 0) {
       // ducking down out of sight, fast
       face_.drop += dt;
       watcher.group.position.y -= dt * 3.5;
-      if (face_.drop > 0.45) { watcher.group.visible = false; face_.on = false; }
+      if (face_.drop > 0.45) hideFace();
       return;
     }
     watcher.head.rotation.z = Math.sin(face_.t * 0.7) * 0.2;
+    if (playerRoom() !== face_.room) { hideFace(); return; }
     if (lookCos(_a) > 0.93) face_.seen += dt;
+    else { face_.ignored += dt; face_.seen = Math.max(0, face_.seen - dt * 0.5); }
     // looked at: it holds your eye a moment, then drops away
-    if (face_.seen > 0.35) { face_.drop = 0.001; noise(300, 0.25, vol(_a, 0.25), 1.2); tone(55, 0.6, vol(_a, 0.08), 'sine', 40); }
-    else if (face_.t > 9 || playerRoom() !== face_.room) { watcher.group.visible = false; face_.on = false; }
+    if (face_.seen > 0.35) { face_.drop = 0.001; noise(300, 0.25, vol(_a, 0.25), 1.2); tone(55, 0.6, vol(_a, 0.08), 'sine', 40); return; }
+    // ignored: it taps, then it knocks, then the pane starts to go
+    const ig = face_.ignored;
+    if (face_.taps === 0 && ig > 2.5) { face_.taps = 1; tap(0.25); }
+    if (face_.taps === 1 && ig > 4.5) { face_.taps = 2; tap(0.5); }
+    if (face_.taps === 2 && ig > 5.8) {
+      face_.taps = 3;
+      noise(900, 0.15, vol(_a, 0.7), 1.5); noise(3500, 0.2, vol(_a, 0.35), 2, 'highpass');
+      crack.position.set(_a.x, _a.y, face_.spot.glassZ + face_.spot.inward * 0.004); crack.rotation.set(0, 0, Math.random() * 6);
+      crack.visible = true; crack.material.opacity = 0.55;
+    }
+    if (face_.taps === 3 && ig > 7) { face_.taps = 4; noise(900, 0.15, vol(_a, 0.9), 1.5); crack.scale.setScalar(1.5); crack.material.opacity = 0.9; }
+    if (ig > FACE_PATIENCE) { face_.smash = 0.001; shatter(); }
   }
 
   // ===================================================================
@@ -295,18 +387,18 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     update(dt) {
       updateEyes(dt); updatePortrait(); updateHouse(dt); updateHands();
       updateFace(dt); updateDarkEyes(dt);
-      if (!W.enabled) return;
+      if (!W.enabled || S.dead || S.over) return;
       if (!face_.on && (W.faceT -= dt) <= 0) W.faceT = trySpawnFace() ? 45 + Math.random() * 40 : 4;
       if (!de.on && (W.eyesT -= dt) <= 0) W.eyesT = trySpawnEyes() ? 30 + Math.random() * 30 : 5;
       if ((W.houseT -= dt) <= 0) { houseEvent(); W.houseT = 20 + Math.random() * 25; }
     },
     reset() {
-      face_.on = false; watcher.group.visible = false; de.on = false; darkEyes.visible = false;
+      hideFace(); crack.scale.setScalar(1); for (const sh of shards) sh.m.visible = false; de.on = false; darkEyes.visible = false;
       for (const h of dressing.hands) h.visible = false; shownHands = 0;
       W.faceT = 30 + Math.random() * 20; W.eyesT = 35 + Math.random() * 20; W.houseT = 18 + Math.random() * 14;
       sway.a = 0; sway.v = 0;
     },
     forceFace: () => { W.faceT = 0; }, forceEyes: () => { W.eyesT = 0; }, houseEvent,
-    get faceOn() { return face_.on; }, get eyesOn() { return de.on; },
+    get faceOn() { return face_.on; }, get face() { return face_; }, get eyesOn() { return de.on; },
   };
 }

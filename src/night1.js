@@ -353,14 +353,14 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
   function whisper(text, v = 0.4) {
     try { if (!('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(text); u.rate = 0.55; u.pitch = 0.1; u.volume = v; speechSynthesis.speak(u); } catch { /* optional */ }
   }
-  const watchers = buildWatchers({ scene, camera, player, dressing, S, lightNear, whisper });
+  const watchers = buildWatchers({ scene, camera, player, dressing, S, lightNear, whisper, onDeath: (cause) => die(cause) });
 
   // ======================================================================
   // Dying, dawn and starting again
   // ======================================================================
-  function die() {
+  function die(cause = 'burned') {
     if (S.dead || S.over) return;
-    S.dead = true;
+    S.dead = true; S.cause = cause;
     onDeath?.(S);
   }
   function reset() {

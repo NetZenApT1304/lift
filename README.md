@@ -33,7 +33,7 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
     - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
     - You can't see the breaker without the lit lantern.
 - **Something is always watching.**
-  - **The Ledger's eyes.** Brass cameras with red lenses sit high in the key room, the hall, the landing and the bedroom. They turn to follow you while you're in the room and sweep when you're not, with a small servo whine. When the power cuts out they go dark.
+  - **The Ledger's eyes.** Brass cameras with red lenses on wall brackets, high in the key room (above the window, facing the desk), the hall, the landing and the bedroom. They turn to follow you while you're in the room and sweep when you're not, with a small servo whine. When the power cuts out they go dark.
   - **The Commissioner.** A portrait in the hall whose eyes follow you.
   - **Faces at the window.** Out of the corner of your eye, someone stands at the key room window, the bedroom window, or behind the hall's frosted glass. If you turn to look, it drops out of sight.
   - **Eyes in the dark.** A pair of pale eyes in a dark corner, a doorway or under the stairs, more often when the power is off. They blink and are gone when you look at them or bring the lantern near.
@@ -97,6 +97,6 @@ There's no build step. It's plain ES modules, and three.js loads from a CDN.
   - a forced door, being caught, and the restart
   - a power cut, and resetting the breaker by lantern light
   - sleeping to end the night, being refused sleep before the code is sent, and dawn arriving before sleep
-  - the watchers: cameras tracking you, a window face ducking when looked at, eyes in the dark, handprints and footprints
+  - the watchers: every camera's lens aimed at you, a window face ducking when looked at and smashing through when ignored, eyes in the dark, handprints and footprints
 - It has not been tested on a headset yet.
 - Nights two to eight are not built.

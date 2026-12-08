@@ -180,12 +180,13 @@ const night = buildNight1({
   scene, camera, player, bed, dressing, speak,
   notice: (text) => showCard([[text]], 3),
   setLights: (on) => { powerOn = on; hemi.intensity = on ? 0.75 : 0.1; backFill.visible = on; upFill.visible = on; },
-  onDeath: () => {
+  onDeath: (S) => {
     // something grabs you from behind; the screen goes black
     noise(5000, 0.25, 0.5, 1, 'highpass'); noise(300, 0.6, 0.6, 0.7); tone(60, 1.2, 0.3, 'sawtooth', 30);
+    const glass = S?.cause === 'window';
     fadeOut(() => restartNight([
-      ['YOU WERE TAKEN', 'title'],
-      ['The Burned got into the house. Your marks are someone else’s now.'],
+      [glass ? 'IT CAME THROUGH THE GLASS' : 'YOU WERE TAKEN', 'title'],
+      [glass ? 'You looked away from the window. It only waits while you watch it.' : 'The Burned got into the house. Your marks are someone else’s now.'],
       ['Night one begins again. What you found stays found.', 'small'],
     ]));
   },
