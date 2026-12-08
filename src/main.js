@@ -37,7 +37,7 @@ const player = new THREE.Group();
 const START = { x: 0.1, z: -0.55, yaw: 0, pitch: -0.25 };
 player.position.set(START.x, 0, START.z);
 scene.add(player);
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.03, 300);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.015, 300);
 camera.position.set(0, 1.6, 0);
 player.add(camera);
 
