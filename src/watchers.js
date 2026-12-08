@@ -152,10 +152,25 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
   const watcher = buildFigure();
   watcher.group.visible = false;
   root.add(watcher.group);
+  // He has to be easy to spot, or the rule "look at him" isn't fair:
+  //  · his charred body smoulders, so his outline reads against the night
+  //  · his eyes burn, with a wide glow around them
+  //  · firelight from outside falls on his face and spills onto the sill
+  watcher.group.traverse((o) => {
+    if (o.isMesh && o.material.isMeshLambertMaterial) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a1206); }
+  });
+  const burnTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,170,80,0.7)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
+  const burnMat = new THREE.SpriteMaterial({ map: burnTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  const burnEyes = [];
+  for (const ex of [-0.04, 0.04]) { const sp = new THREE.Sprite(burnMat); sp.scale.setScalar(0.16); sp.position.set(ex, 0.01, 0.12); sp.renderOrder = 10; watcher.head.add(sp); burnEyes.push(sp); }
+  // the light stays in the scene at zero when he's gone (adding and removing lights
+  // would make every material recompile, and the game would hitch when he appears)
+  const faceLight = new THREE.PointLight(0xff8040, 0, 3.2, 1.6);
+  root.add(faceLight);
   // glassZ is where the pane is; inward is the way into the house (+z or -z).
   const FACE_SPOTS = [
-    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.35), ry: 0, glassZ: -2.0, inward: 1 },
-    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.35), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'key', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(-1.3, 1.3), -0.15, -2.2), ry: 0, glassZ: -2.0, inward: 1 },
+    { room: 'bed', pos: () => new THREE.Vector3(THREE.MathUtils.randFloat(4.0, 5.2), 2.85, -2.2), ry: 0, glassZ: -2.0, inward: 1 },
     { room: 'hall', pos: () => new THREE.Vector3(0.1, -0.1, 4.95), ry: Math.PI, glassZ: 4.6, inward: -1 },
   ];
   // How long it will stand there unwatched before it comes through the glass.
@@ -201,7 +216,7 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     Object.assign(face_, { on: true, t: 0, seen: 0, drop: 0, ignored: 0, taps: 0, smash: 0, room: s.room, spot: s });
     return true;
   }
-  function hideFace() { face_.on = false; watcher.group.visible = false; crack.visible = false; crack.material.opacity = 0; }
+  function hideFace() { faceLight.intensity = 0; face_.on = false; watcher.group.visible = false; crack.visible = false; crack.material.opacity = 0; }
   function tap(v) { watcher.head.getWorldPosition(_a); noise(1800, 0.05, vol(_a, v), 3, 'bandpass'); setTimeout(() => noise(1800, 0.05, vol(_a, v), 3, 'bandpass'), 140); }
   function shatter() {
     const s = face_.spot;
@@ -229,6 +244,11 @@ export function buildWatchers({ scene, camera, player, dressing, S, lightNear, w
     if (!face_.on) return;
     face_.t += dt;
     watcher.head.getWorldPosition(_a);
+    // light his face from the house side of the glass, flickering like fire
+    faceLight.position.set(_a.x, _a.y - 0.1, face_.spot.glassZ + face_.spot.inward * 0.25);
+    faceLight.intensity = Math.min(1, face_.t * 3) * (2.2 + Math.sin(face_.t * 13) * 0.3 + Math.sin(face_.t * 31) * 0.2);
+    const angry = Math.min(1, face_.ignored / FACE_PATIENCE);
+    for (const sp of burnEyes) sp.scale.setScalar((0.16 + angry * 0.1) * (0.92 + Math.sin(face_.t * 9) * 0.08));
     if (face_.smash > 0) {
       // through the glass and at you
       face_.smash += dt;
