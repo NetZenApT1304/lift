@@ -9,19 +9,19 @@ import { mats, surfaces, block, gates, YARD_DOOR, HALL, KEY, CLOSET, CLOSET_DOOR
 import { buildEngine } from './engine.js';
 import { buildRelay } from './relay.js';
 import { makeBurned, DOOR_POINT } from './burned.js';
-import { NIGHT1_CODE, RECORDS } from './records.js';
+import { NIGHT1_ORDERS, RECORDS } from './records.js';
 import { sfx, noise, tone } from './audio.js';
 import { drawPaper } from './reader.js';
 import { buildWatchers } from './watchers.js';
 import { decalTextures, decal } from './dressing.js';
 
-export const NIGHT_LENGTH = 480;          // seconds of play from 20:00 to 06:00
+export const NIGHT_LENGTH = 720;          // seconds of play from 20:00 to 06:00: four orders take time
 const OIL = 300;                          // seconds of light in a full lantern
 const TOP = 0.78;                         // desk height
 
 export function buildNight1({ scene, camera, player, bed, dressing, speak, onDeath, onDawn, onRelay, onSleep, notice, setLights }) {
   const S = {
-    time: 0, relayed: false, slept: false, dead: false, over: false, attempts: 1,
+    time: 0, sent: 0, totalRecords: RECORDS.length, relayed: false, slept: false, dead: false, over: false, attempts: 1,
     found: new Set(),                     // records read: these survive a restart
     status: 'QUIET', faults: 0,
     power: true, keys: 0, nextCut: 0, outages: 0,
@@ -52,19 +52,19 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
   const orderRec = RECORDS.find((r) => r.id === 'ORD-1797');
   const relay = buildRelay({
     parent: desk, x: 0.6, y: TOP, z: 0.04, ry: -0.3, mats,
-    orderLines: ['ORDERS HELD PENDING AUTHORISATION.', 'CODE: THE ACCOUNT NUMBER OF THE', 'FOREMAN OF WORKS CREW 7. BEFORE DAWN.'],
+    orders: NIGHT1_ORDERS,
     info: () => ({ clock: clockText(), status: S.status, flash: Math.floor(S.time * 2) % 2 === 1 }),
-    check: (code) => code === NIGHT1_CODE,
+    onOrder: (n, of) => { S.sent = n; speak?.(`Order ${n} released. ${of - n} remain.`); notice?.(`Order ${n} of ${of} released. ${of - n} to go.`); },
     onKey: () => { burned.noise(0.6); keyPressed(); },
     onFault: (n, code) => { S.faults++; speak?.(n >= 3 ? 'The line is locked. The irregularity is recorded.' : `Authorisation ${code.split('').join(' ')} refused.`); },
     onSent: () => {
-      S.relayed = true;
+      S.sent = NIGHT1_ORDERS.length; S.relayed = true;
       speak?.('Thank you, Wren Callow. Get some sleep.');
       onRelay?.(S);
     },
   });
   register({
-    obj: relay.group, hint: 'Relay monitor: tonight’s order', clickMeshes: [relay.screen, relay.badge],
+    obj: relay.group, hint: 'Relay monitor: tonight’s orders', clickMeshes: [relay.screen, relay.badge],
     read: () => ({ pages: [{ heading: 'Ledger VII · day 1,797', typed: true, body: orderRec.body }] }),
   });
   const drawTerm = () => relay.draw();
@@ -106,7 +106,7 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
 
   // ---- the last operator's note ----
   const notePages = [
-    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s order on the relay monitor, the second screen on the desk. The answer is always somewhere in the records engine. When you have it, key it into the relay and send it. The crew below don’t eat until you do. Then go up to bed: the Ledger wants its operator fit, and it counts the hours you sleep.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet under the stairs. Take the lantern: you won’t see your hand in there.' },
+    { heading: 'For whoever has this desk next', body: 'The Ledger puts each night’s orders on the relay monitor, the second screen on the desk, one at a time. Some nights it’s one, some nights four. Each wants a code, and the answer is always somewhere in the records engine, usually in two records, not one. Key each code into the relay and send it. The crew below don’t eat until you do. Then go up to bed: the Ledger wants its operator fit, and it counts the hours you sleep.\n\nThe keys are loud. Type what you need and no more.\n\nThe house circuit trips when the engine draws too hard. The breaker box is in the utility closet under the stairs. Take the lantern: you won’t see your hand in there.' },
     { heading: 'After dark', body: 'They come to the yard door. You’ll hear them scratching first, and the Ledger will tell you.\n\nKeep the bar across the door. They’ll work at it; if it starts to lift, take it off and drop it home again.\n\nThey won’t stand near a light. Hang the lantern on the hook by the hall window when they come and they’ll go. The oil won’t last all night, so put it out when they’re gone.\n\nIf one gets in, hold the light up to it.', sign: '— H. Orrin' },
   ];
   const note = makeScreen(0.17, 0.22, 300, 390, { basic: false });
@@ -299,7 +299,7 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
   }
   // the engine draws hard: after enough typing, the circuit trips
   function keyPressed() {
-    if (!S.power || S.relayed || S.outages >= 2) return;
+    if (!S.power || S.relayed || S.outages >= 3) return;
     S.keys++;
     if (S.keys >= S.nextCut) cutPower();
   }
@@ -337,10 +337,10 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
   const bedMeshes = []; bed.traverse((o) => { if (o.isMesh) bedMeshes.push(o); });
   const bedIt = register({
     obj: bed, clickMeshes: bedMeshes,
-    get hint() { return S.relayed ? 'Bed: go to sleep' : 'Bed (the orders are still held)'; },
+    get hint() { return S.relayed ? 'Bed: go to sleep' : `Bed (${NIGHT1_ORDERS.length - S.sent} orders still held)`; },
     click() {
       if (S.dead || S.over) return;
-      if (!S.relayed) { sfx.buzz(); notice?.('You can’t sleep. The orders are still held.'); return; }
+      if (!S.relayed) { sfx.buzz(); notice?.(`You can’t sleep. ${NIGHT1_ORDERS.length - S.sent} of the ${NIGHT1_ORDERS.length} orders are still held.`); return; }
       S.slept = true; S.over = true;
       noise(500, 1.2, 0.08, 0.6);
       onSleep?.(S);
@@ -364,7 +364,7 @@ export function buildNight1({ scene, camera, player, bed, dressing, speak, onDea
     onDeath?.(S);
   }
   function reset() {
-    S.time = 0; S.relayed = false; S.slept = false; S.dead = false; S.over = false; S.status = 'QUIET'; S.faults = 0; S.doorWasOpen = false;
+    S.time = 0; S.sent = 0; S.relayed = false; S.slept = false; S.dead = false; S.over = false; S.status = 'QUIET'; S.faults = 0; S.doorWasOpen = false;
     S.attempts++;
     S.power = true; S.keys = 0; S.outages = 0; S.nextCut = 18 + Math.random() * 12;
     // put everything back where the night started

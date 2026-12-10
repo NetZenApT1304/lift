@@ -196,8 +196,8 @@ const night = buildNight1({
       finished = true;
       showCard([
         ['NIGHT ONE SURVIVED', 'title'],
-        ['You slept. Dawn, Ledger day 1,798. The Works got their orders. Crew 7 signed off: all well below.'],
-        [`Records read: ${S.found.size} of 15   ·   Wrong codes: ${S.faults}   ·   Attempts: ${S.attempts}`],
+        ['You slept. Dawn, Ledger day 1,798. The Works got all four orders. Crew 7 signed off: all well below.'],
+        [`Records read: ${S.found.size} of ${S.totalRecords}   ·   Wrong codes: ${S.faults}   ·   Attempts: ${S.attempts}`],
         ['Night two is not built yet. Reload the page to play again.', 'small'],
       ]);
       fade = { t: 1, dir: -1, then: null };
@@ -210,11 +210,11 @@ const night = buildNight1({
       ['Night one begins again. What you found stays found.', 'small'],
     ] : [
       ['DAWN', 'title'],
-      ['The orders never went down the line. The Ledger has recorded the failure.'],
+      [`Only ${S.sent} of the four orders went down the line. The Ledger has recorded the failure.`],
       ['Night one begins again. What you found stays found.', 'small'],
     ]));
   },
-  onRelay: () => showCard([['ORDERS RELEASED', 'title'], ['Crew 7 answered: all well below. Now go upstairs and sleep before dawn.']], 6),
+  onRelay: () => showCard([['ALL FOUR ORDERS RELEASED', 'title'], ['Crew 7 answered: all well below. Now go upstairs and sleep before dawn.']], 6),
 });
 
 // ---------------------------------------------------------------------

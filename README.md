@@ -10,17 +10,20 @@ The full design is in the *Eight Nights in Calder — Concept* doc. It covers ei
 
 ## What's built: night one (Ledger day 1,797)
 
-A night runs from 20:00 to 06:00, about eight minutes of play.
+A night runs from 20:00 to 06:00, about twelve minutes of play.
 
-- **Find the code.** The desk under the key room window has two monitors. The second one, the **relay monitor**, gives tonight's rule: *the account number of the foreman of Works crew 7*.
-  - Search the **records engine** for shift logs, indenture files, statements and notices.
-  - Some records are traps: an old acting foreman, and another Hask with a similar number.
+- **Find four codes.** The desk under the key room window has two monitors. The second one, the **relay monitor**, holds four orders for the Works and shows them one at a time, with a lamp for each that's gone through. Each order is released by its own five-figure code:
+  1. **Rations:** the account number of the foreman of Works crew 7.
+  2. **Burial release:** the account number of the next of kin of T. Marrow, who died in the shaft.
+  3. **Water:** the serial number of the pump fitted at the Works on day 1,795.
+  4. **Shift roster:** the account number of the man who replaced J. Kessler on crew 7.
+  - Search the **records engine** for shift logs, indenture files, maintenance reports, transfer notices and more. Each code takes two records: one to find out who or what the order means, and one for the number.
+  - Every order has a trap: an old acting foreman and a Hask with a similar number, a Marrow with nearly the same name, the old pump's serial, a cousin with nearly the same account.
   - A wind-up **desk clock** shows the hour. It keeps going when the power cuts out.
-- **Send it.** Key the five figures into the relay monitor's keypad and press SEND.
+- **Send them.** Key each code into the relay monitor's keypad and press SEND. The crew answer down the telegraph, then the next order comes up.
   - Three wrong codes lock the line for a minute.
-  - When the code is right, the crew answer down the telegraph and the Ledger thanks you.
 - **Go to sleep.** The night ends when you lie down in the bed in the **bedroom upstairs**.
-  - You can't sleep until the code is sent.
+  - You can't sleep until all four orders have gone.
   - The Burned keep coming until you're asleep, and they'll follow you up the stairs.
 - **Keep the house.**
   - **They come to the window first.** The Burned scratch, knock and whisper at the yard door. You can see them behind the hall's frosted glass, and the relay monitor shows the yard door's status.
@@ -28,7 +31,7 @@ A night runs from 20:00 to 06:00, about eight minutes of play.
   - **The bar holds for a while.** If there's no light, they prise at the **drop bar** across the door. Lift it out and drop it back in its brackets to reset their progress. Leave the bar off and the door opens in seconds.
   - **Inside, it hunts you.** If one gets in, it walks the house towards you, upstairs too. Hold the lit lantern up to it and it flees. If it reaches you, it takes your skin.
   - **Every key is loud.** Each keystroke on the records engine brings the next visit sooner.
-  - **The power trips.** Work the records engine hard enough and the house circuit trips, up to twice a night. Both monitors go dark (so you also lose the door warning), and the house lights drop to almost nothing. The visit timer also jumps forward.
+  - **The power trips.** Work the records engine hard enough and the house circuit trips, up to three times a night. Both monitors go dark (so you also lose the door warning), and the house lights drop to almost nothing. The visit timer also jumps forward.
     - The breaker box is in the **utility closet under the stairs**.
     - To reset it, open the closet door, swing open the box's cover, and push the main breaker up.
     - You can't see the breaker without the lit lantern.

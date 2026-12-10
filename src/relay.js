@@ -1,6 +1,6 @@
 // The relay monitor: the second screen on the key room desk, with its own brass keypad.
-// It shows the Ledger's order for the night, the hour and the yard door, and takes the
-// five-figure authorisation that releases the orders down the line to the Works.
+// It shows the Ledger's orders for the night one at a time, the hour and the yard door,
+// and takes the five-figure code that releases each order down the line to the Works.
 // Three wrong codes and the line locks you out for a minute.
 import * as THREE from 'three';
 import { lit, makeScreen, box, label } from './util.js';
@@ -9,7 +9,7 @@ import { noise, tone, chatter, sfx } from './audio.js';
 
 const SW = 760, SH = 620;
 
-export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, onKey, info, orderLines }) {
+export function buildRelay({ parent, x, y, z, ry, mats, orders, onOrder, onSent, onFault, onKey, info }) {
   const g = new THREE.Group();
   g.position.set(x, y, z); g.rotation.y = ry;
   parent.add(g);
@@ -56,7 +56,7 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
     });
   }));
 
-  const R = { power: true, entered: '', faults: 0, lockout: 0, sent: false, sending: false, message: '' };
+  const R = { power: true, entered: '', faults: 0, lockout: 0, sent: false, sending: false, message: '', index: 0 };
   function key(id) {
     if (!R.power) { tone(90, 0.05, 0.04, 'square'); return; }
     noise(2400 + Math.random() * 600, 0.035, 0.3, 3); tone(160, 0.04, 0.06, 'square');
@@ -71,11 +71,21 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
     draw();
   }
   function submit() {
-    if (check(R.entered)) {
+    if (R.entered === orders[R.index].code) {
       R.sending = true;
       R.message = 'SENDING DOWN THE LINE…';
       chatter(2.6);
-      setTimeout(() => { R.sending = false; R.sent = true; R.message = 'RCVD. ALL WELL BELOW. — CREW 7'; sfx.good(); draw(); onSent?.(); }, 2700);
+      const sentAt = R.index;
+      setTimeout(() => {
+        if (R.index !== sentAt || !R.sending) return;   // the night was reset meanwhile
+        sfx.good();
+        R.message = `RCVD. ${orders[sentAt].name} RELEASED. — CREW 7`;
+        const last = sentAt === orders.length - 1;
+        if (last) { R.sending = false; R.sent = true; draw(); onSent?.(); return; }
+        draw(); onOrder?.(sentAt + 1, orders.length);
+        // a moment to read the reply, then the next order comes up
+        setTimeout(() => { if (R.index !== sentAt) return; R.sending = false; R.index++; R.entered = ''; R.faults = 0; draw(); }, 2200);
+      }, 2700);
     } else {
       R.faults++;
       R.message = 'AUTHORISATION REFUSED';
@@ -96,8 +106,16 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
     c.fillText(`DAY 1,797 · ${I.clock}`, 28, 78);
     c.fillStyle = '#6a4418'; c.fillRect(28, 92, w - 56, 3);
     c.font = '23px "Courier New", monospace'; c.fillStyle = '#ffc060';
-    const lines = R.sent ? ['ORDERS RELEASED TO THE WORKS.', 'THE LEDGER THANKS YOU, WREN CALLOW.', 'GET SOME SLEEP. YOU ARE WANTED FIT.'] : orderLines;
+    const lines = R.sent ? ['ALL FOUR ORDERS RELEASED TO THE WORKS.', 'THE LEDGER THANKS YOU, WREN CALLOW.', 'GET SOME SLEEP. YOU ARE WANTED FIT.'] : orders[R.index].lines;
     lines.forEach((l, i) => c.fillText(l, 28, 130 + i * 30));
+    // how many are through: a lamp per order
+    for (let i = 0; i < orders.length; i++) {
+      const done = R.sent || i < R.index || (i === R.index && R.sending && R.message.startsWith('RCVD'));
+      const cx = w - 52 - (orders.length - 1 - i) * 34, cy = 66;
+      c.beginPath(); c.arc(cx, cy, 11, 0, Math.PI * 2);
+      c.fillStyle = done ? '#ffd890' : i === R.index ? '#7a4a18' : '#2a1808'; c.fill();
+      c.strokeStyle = '#c88a30'; c.lineWidth = 2; c.stroke();
+    }
     // five figure windows
     for (let i = 0; i < 5; i++) {
       const bx = 84 + i * 122;
@@ -122,7 +140,7 @@ export function buildRelay({ parent, x, y, z, ry, mats, check, onSent, onFault, 
   return {
     group: g, screen: scr.mesh, badge, state: R, keys, key, draw,
     setPower(on) { R.power = on; draw(); },
-    reset() { R.power = true; R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.sending = false; R.message = ''; draw(); },
+    reset() { R.power = true; R.entered = ''; R.faults = 0; R.lockout = 0; R.sent = false; R.sending = false; R.message = ''; R.index = 0; draw(); },
     update(dt) {
       if (R.lockout > 0) { R.lockout -= dt; if (R.lockout <= 0) { R.lockout = 0; R.message = ''; } }
     },
